@@ -29,22 +29,38 @@ export function baseGateway(forma: string): string {
  * Comparison is date-aware (YYYY-MM-DD), so day-level filters work correctly.
  */
 export function caixaInPeriod(row: any, startDate: string, endDate: string): number {
+    let total = 0;
+    for (const p of parcelasNoPeriodo(row, startDate, endDate)) total += p.valor;
+    return total;
+}
+
+/**
+ * As parcelas de uma linha de venda que caem em [startDate, endDate], com data e valor líquido:
+ * a conta do caixaInPeriod, parcela por parcela (a lista de entradas do caixa na Dashboard mostra cada uma).
+ */
+export function parcelasNoPeriodo(
+    row: {
+        numero_parcelas?: number | null; valor_liquido_caixa?: number | string | null; valor_bruto?: number | string | null;
+        data_recebimento?: string | null; data_venda?: string | null;
+    },
+    startDate: string, endDate: string,
+): { numero: number; dia: string; valor: number }[] {
     const parcelas = row.numero_parcelas || 1;
     const totalLiq = row.valor_liquido_caixa != null
-        ? parseFloat(row.valor_liquido_caixa)
-        : (parseFloat(row.valor_bruto) || 0);
+        ? parseFloat(String(row.valor_liquido_caixa))
+        : (parseFloat(String(row.valor_bruto)) || 0);
     const valorParcela = totalLiq / parcelas;
 
     // data_recebimento is stored as YYYY-MM-DD (local date, no TZ)
     const rawDate = (row.data_recebimento || (row.data_venda || '').substring(0, 10));
-    if (!rawDate) return 0;
+    if (!rawDate) return [];
 
     const dateParts = rawDate.split('-');
-    if (dateParts.length < 3) return 0;
+    if (dateParts.length < 3) return [];
 
     const [y, m, d] = dateParts.map(Number);
 
-    let total = 0;
+    const noPeriodo: { numero: number; dia: string; valor: number }[] = [];
     for (let i = 0; i < parcelas; i++) {
         // Compute Y-M-D of this installment: same day, i months later
         let instY = y;
@@ -57,8 +73,8 @@ export function caixaInPeriod(row: any, startDate: string, endDate: string): num
 
         // Compare as strings — lexicographic date comparison works for YYYY-MM-DD
         if (instDateStr >= startDate && instDateStr <= endDate) {
-            total += valorParcela;
+            noPeriodo.push({ numero: i + 1, dia: instDateStr, valor: valorParcela });
         }
     }
-    return total;
+    return noPeriodo;
 }

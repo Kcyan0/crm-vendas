@@ -2,18 +2,26 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Search, X } from 'lucide-react';
-import type { EntradaFaturamento } from '@/lib/vendasFaturamento';
+import type { Entrada } from '@/lib/vendasFaturamento';
 
 /** Pedaço do período escolhido no gráfico: um dia, ou uma semana quando o período é longo */
 export type RecorteEntradas = { inicio: string; fim: string };
+export type TipoLista = 'faturamento' | 'caixa';
 
 type Filtro = 'todos' | 'pago' | 'pendente';
 type Ordem = 'recentes' | 'valor';
+type Dados = { entradas: Entrada[]; semCaixa: number };
 
-type Venda = {
-    chave: number; id_lead: number; lead: string; dia: string;
+/** Um cartão da lista: as linhas de uma venda num mesmo dia */
+type Cartao = {
+    chave: string; venda: number; lead: string; dia: string;
     closer: string | null; sdr: string | null; produtos: string[];
-    linhas: EntradaFaturamento[]; total: number;
+    linhas: Entrada[]; total: number;
+};
+
+const TIPOS: Record<TipoLista, { titulo: string; regra: string; url: string }> = {
+    faturamento: { titulo: 'Entradas do faturamento', regra: 'pago e pendente, pela data da venda', url: '/api/faturamento/entradas' },
+    caixa: { titulo: 'Entradas do caixa', regra: 'só o pago, pela data do recebimento, já sem as taxas', url: '/api/caixa/entradas' },
 };
 
 // "YYYY-MM-DD" → "24/11"; com ano quando pedir
@@ -22,24 +30,27 @@ const diaDaSemana = (d: string) => {
     const nome = new Intl.DateTimeFormat('pt-BR', { weekday: 'short', timeZone: 'UTC' }).format(new Date(`${d}T12:00:00Z`)).replace('.', '');
     return nome.charAt(0).toUpperCase() + nome.slice(1);
 };
-const somar = (valores: number[]) => valores.reduce((s, v) => s + Math.round(v * 100), 0) / 100;
+// Soma inteira e arredonda no fim, como os cards: parcela do caixa pode ter fração de centavo
+const somar = (valores: number[]) => Math.round(valores.reduce((s, v) => s + v, 0) * 100) / 100;
 const normalizar = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 // Guarda o que já veio, para abrir de novo sem buscar (a chave muda quando a Dashboard atualiza sozinha)
-const cache = new Map<string, EntradaFaturamento[]>();
+const cache = new Map<string, Dados>();
 
 /**
- * Lista das vendas que somam o faturamento do período (pedido em 2026-11-29): abre ao clicar na
- * Receita Bruta ou no gráfico Faturamento no período. A soma é a mesma da Receita Bruta.
+ * Lista do que soma a Receita Bruta (faturamento) ou o Caixa Líquido (caixa) no período (pedido em
+ * 2026-11-29): abre ao clicar nos cards da Dashboard ou no gráfico Faturamento no período. A soma
+ * é a mesma do card.
  */
-export function EntradasFaturamento({ projectId, startDate, endDate, recorteInicial, versao, formatBRL, onFechar }: {
-    projectId?: number; startDate?: string; endDate?: string;
+export function ListaEntradas({ tipo, projectId, startDate, endDate, recorteInicial, versao, formatBRL, onFechar }: {
+    tipo: TipoLista; projectId?: number; startDate?: string; endDate?: string;
     recorteInicial: RecorteEntradas | null; versao: number;
     formatBRL: (v: number) => string; onFechar: () => void;
 }) {
-    const chave = `${projectId ?? ''}|${startDate ?? ''}|${endDate ?? ''}|${versao}`;
+    const { titulo, regra, url } = TIPOS[tipo];
+    const chave = `${tipo}|${projectId ?? ''}|${startDate ?? ''}|${endDate ?? ''}|${versao}`;
     // Última resposta (lista ou erro) e de qual busca ela é
-    const [resposta, setResposta] = useState<{ chave: string; entradas?: EntradaFaturamento[]; erro?: string } | null>(null);
+    const [resposta, setResposta] = useState<{ chave: string; dados?: Dados; erro?: string } | null>(null);
     const [recorte, setRecorte] = useState<RecorteEntradas | null>(recorteInicial);
     const [filtro, setFiltro] = useState<Filtro>('todos');
     const [ordem, setOrdem] = useState<Ordem>('recentes');
@@ -47,7 +58,8 @@ export function EntradasFaturamento({ projectId, startDate, endDate, recorteInic
     const fechar = useRef<HTMLButtonElement>(null);
 
     // Enquanto a Dashboard atualiza sozinha (chave nova), a lista anterior fica na tela até a nova chegar
-    const entradas = cache.get(chave) ?? resposta?.entradas ?? null;
+    const dados = cache.get(chave) ?? resposta?.dados ?? null;
+    const entradas = dados?.entradas ?? null;
     const erro = resposta?.chave === chave ? resposta.erro ?? null : null;
 
     useEffect(() => {
@@ -57,16 +69,16 @@ export function EntradasFaturamento({ projectId, startDate, endDate, recorteInic
         if (projectId) params.set('projectId', String(projectId));
         if (startDate) params.set('startDate', startDate);
         if (endDate) params.set('endDate', endDate);
-        fetch(`/api/faturamento/entradas?${params}`)
+        fetch(`${url}?${params}`)
             .then(async r => {
                 const j = await r.json();
                 if (!r.ok) throw new Error(j.error || 'Erro ao buscar as entradas');
-                return j.entradas as EntradaFaturamento[];
+                return { entradas: j.entradas as Entrada[], semCaixa: Number(j.semCaixa) || 0 };
             })
-            .then(lista => { cache.set(chave, lista); if (!cancelado) setResposta({ chave, entradas: lista }); })
+            .then(d => { cache.set(chave, d); if (!cancelado) setResposta({ chave, dados: d }); })
             .catch(e => { if (!cancelado) setResposta({ chave, erro: e.message }); });
         return () => { cancelado = true; };
-    }, [chave, projectId, startDate, endDate]);
+    }, [chave, url, projectId, startDate, endDate]);
 
     // Esc fecha; a página por trás não rola enquanto a lista está aberta
     useEffect(() => {
@@ -79,31 +91,35 @@ export function EntradasFaturamento({ projectId, startDate, endDate, recorteInic
     }, [onFechar]);
 
     // Recorte do gráfico e busca valem para os totais dos filtros; o filtro pago/pendente vem depois
-    const { vendas, totais } = useMemo(() => {
+    const { cartoes, totais } = useMemo(() => {
         const termo = normalizar(busca.trim());
         const doRecorte = (entradas || []).filter(e => !recorte || (e.dia >= recorte.inicio && e.dia <= recorte.fim));
 
-        // Linhas da mesma venda juntas (como a Receita Bruta conta as vendas)
-        const porVenda = new Map<number, EntradaFaturamento[]>();
+        // Busca por venda: achou o cliente, o closer ou um produto, vêm todas as linhas da venda
+        const porVenda = new Map<number, Entrada[]>();
         for (const e of doRecorte) porVenda.set(e.venda, [...(porVenda.get(e.venda) || []), e]);
-
-        const achadas = [...porVenda.values()].filter(linhas => !termo || linhas.some(l =>
-            [l.lead, l.closer, l.sdr, l.forma, ...l.produtos].some(t => t && normalizar(t).includes(termo))));
-        const todasLinhas = achadas.flat();
+        const achadas = [...porVenda.values()]
+            .filter(linhas => !termo || linhas.some(l =>
+                [l.lead, l.closer, l.sdr, l.forma, ...l.produtos].some(t => t && normalizar(t).includes(termo))))
+            .flat();
         const totais = {
-            todos: somar(todasLinhas.map(l => l.valor)),
-            pago: somar(todasLinhas.filter(l => l.status === 'pago').map(l => l.valor)),
-            pendente: somar(todasLinhas.filter(l => l.status === 'pendente').map(l => l.valor)),
+            todos: somar(achadas.map(l => l.valor)),
+            pago: somar(achadas.filter(l => l.status === 'pago').map(l => l.valor)),
+            pendente: somar(achadas.filter(l => l.status === 'pendente').map(l => l.valor)),
         };
 
-        const vendas: Venda[] = achadas
-            .map(linhas => linhas.filter(l => filtro === 'todos' || l.status === filtro))
-            .filter(linhas => linhas.length > 0)
-            .map(linhas => {
+        // Um cartão por venda e dia (no caixa, as parcelas de uma venda caem em dias diferentes)
+        const porCartao = new Map<string, Entrada[]>();
+        for (const l of achadas) {
+            if (filtro !== 'todos' && l.status !== filtro) continue;
+            const k = `${l.venda}|${l.dia}`;
+            porCartao.set(k, [...(porCartao.get(k) || []), l]);
+        }
+        const cartoes: Cartao[] = [...porCartao.entries()]
+            .map(([k, linhas]) => {
                 const primeira = linhas[0];
                 return {
-                    chave: primeira.venda, id_lead: primeira.id_lead, lead: primeira.lead,
-                    dia: linhas.reduce((d, l) => (l.dia < d ? l.dia : d), primeira.dia),
+                    chave: k, venda: primeira.venda, lead: primeira.lead, dia: primeira.dia,
                     closer: primeira.closer, sdr: primeira.sdr,
                     // O produto costuma estar numa linha só da venda
                     produtos: [...new Set(linhas.flatMap(l => l.produtos))],
@@ -113,11 +129,12 @@ export function EntradasFaturamento({ projectId, startDate, endDate, recorteInic
             .sort((a, b) => ordem === 'valor'
                 ? b.total - a.total
                 : (a.dia === b.dia ? b.total - a.total : (a.dia < b.dia ? 1 : -1)));
-        return { vendas, totais };
+        return { cartoes, totais };
     }, [entradas, recorte, busca, filtro, ordem]);
 
-    const totalMostrado = somar(vendas.map(v => v.total));
-    const lancamentos = vendas.reduce((n, v) => n + v.linhas.length, 0);
+    const totalMostrado = somar(cartoes.flatMap(c => c.linhas.map(l => l.valor)));
+    const lancamentos = cartoes.reduce((n, c) => n + c.linhas.length, 0);
+    const vendas = new Set(cartoes.map(c => c.venda)).size;
     const cruzaAno = !!startDate && !!endDate && startDate.slice(0, 4) !== endDate.slice(0, 4);
     const periodo = recorte
         ? (recorte.inicio === recorte.fim
@@ -126,12 +143,30 @@ export function EntradasFaturamento({ projectId, startDate, endDate, recorteInic
         : (startDate && endDate ? (startDate === endDate ? diaMes(startDate, true) : `${diaMes(startDate, cruzaAno)} a ${diaMes(endDate, true)}`) : 'Mês atual');
 
     // Separador por dia, só na ordem por data
-    const somaPorDia = new Map<string, number>();
-    for (const v of vendas) somaPorDia.set(v.dia, somar([somaPorDia.get(v.dia) || 0, v.total]));
+    const somaPorDia = new Map<string, number[]>();
+    for (const c of cartoes) somaPorDia.set(c.dia, [...(somaPorDia.get(c.dia) || []), ...c.linhas.map(l => l.valor)]);
 
     const BOTOES_FILTRO: { id: Filtro; nome: string }[] = [
         { id: 'todos', nome: 'Tudo' }, { id: 'pago', nome: 'Pago' }, { id: 'pendente', nome: 'Pendente' },
     ];
+
+    // Detalhe de cada linha: no faturamento, forma e situação; no caixa, qual parcela e de quando é a venda
+    const detalhe = (l: Entrada) => {
+        if (tipo === 'caixa') {
+            return [
+                l.forma,
+                l.parcelas > 1 && l.parcela ? `parcela ${l.parcela}/${l.parcelas}` : null,
+                l.diaVenda ? `venda ${diaMes(l.diaVenda, l.diaVenda.slice(0, 4) !== l.dia.slice(0, 4))}` : null,
+                // Taxa do gateway: mostra quanto era antes dela
+                l.bruto != null && Math.abs(l.bruto - l.valor) >= 0.01 ? `bruto ${formatBRL(l.bruto)}` : null,
+            ].filter(Boolean).join(' · ');
+        }
+        return [
+            l.forma,
+            l.parcelas > 1 ? `${l.parcelas}x` : null,
+            l.status === 'pago' && l.recebimento && l.recebimento !== l.dia ? `recebido ${diaMes(l.recebimento)}` : null,
+        ].filter(Boolean).join(' · ');
+    };
 
     return createPortal(
         <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center sm:p-4 bg-black/60" onClick={onFechar}>
@@ -144,9 +179,16 @@ export function EntradasFaturamento({ projectId, startDate, endDate, recorteInic
                 <div className="p-4 sm:p-5 border-b" style={{ borderColor: 'var(--border-str)' }}>
                     <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
-                            <h2 id="entradas-titulo" className="text-sm font-bold">Entradas do faturamento</h2>
-                            <p className="text-[11px] text-sec mt-0.5">{periodo} · pago e pendente, pela data da venda</p>
+                            <h2 id="entradas-titulo" className="text-sm font-bold">{titulo}</h2>
+                            <p className="text-[11px] text-sec mt-0.5">{periodo} · {regra}</p>
                             <p className="text-2xl font-black mt-2 tabular-nums">{entradas ? formatBRL(totalMostrado) : '…'}</p>
+                            {tipo === 'caixa' && (dados?.semCaixa || 0) > 0 && (
+                                <p className="text-[11px] text-sec mt-1">
+                                    {dados!.semCaixa === 1
+                                        ? '1 pagamento com taxa de 100% (como a TMB) não soma no caixa.'
+                                        : `${dados!.semCaixa} pagamentos com taxa de 100% (como a TMB) não somam no caixa.`}
+                                </p>
+                            )}
                         </div>
                         <button ref={fechar} type="button" onClick={onFechar} aria-label="Fechar"
                             className="p-1.5 -mr-1.5 rounded-lg text-sec hover:text-pri transition-colors">
@@ -165,14 +207,17 @@ export function EntradasFaturamento({ projectId, startDate, endDate, recorteInic
 
                     {/* Filtros e busca na mesma linha quando cabem; senão a busca desce */}
                     <div className="mt-3 flex flex-wrap gap-2 items-center">
-                        <div role="group" aria-label="Situação do pagamento" className="flex gap-1.5 flex-wrap">
-                            {BOTOES_FILTRO.map(b => (
-                                <button key={b.id} type="button" onClick={() => setFiltro(b.id)} aria-pressed={filtro === b.id}
-                                    className={`filtro-entradas ${filtro === b.id ? 'ativo' : ''} rounded-lg px-2.5 py-1.5 text-[11px] font-semibold tabular-nums`}>
-                                    {b.nome} <span className="font-black">{entradas ? formatBRL(totais[b.id]) : ''}</span>
-                                </button>
-                            ))}
-                        </div>
+                        {/* O caixa é só pago: o filtro pago/pendente é do faturamento */}
+                        {tipo === 'faturamento' && (
+                            <div role="group" aria-label="Situação do pagamento" className="flex gap-1.5 flex-wrap">
+                                {BOTOES_FILTRO.map(b => (
+                                    <button key={b.id} type="button" onClick={() => setFiltro(b.id)} aria-pressed={filtro === b.id}
+                                        className={`filtro-entradas ${filtro === b.id ? 'ativo' : ''} rounded-lg px-2.5 py-1.5 text-[11px] font-semibold tabular-nums`}>
+                                        {b.nome} <span className="font-black">{entradas ? formatBRL(totais[b.id]) : ''}</span>
+                                    </button>
+                                ))}
+                            </div>
+                        )}
                         {/* Campos com o estilo de todo o CRM (globals.css); o padding menor vai inline porque a regra global passa por cima do Tailwind */}
                         <div className="flex gap-2 ml-auto w-full sm:w-auto">
                             <div className="relative flex-1 sm:w-40 sm:flex-none">
@@ -198,47 +243,46 @@ export function EntradasFaturamento({ projectId, startDate, endDate, recorteInic
                         <div className="space-y-2">
                             {[0, 1, 2, 3].map(i => <div key={i} className="h-16 rounded-xl animate-pulse" style={{ background: 'var(--bg-surface-3)' }} />)}
                         </div>
-                    ) : vendas.length === 0 ? (
+                    ) : cartoes.length === 0 ? (
                         <p className="text-sm text-sec text-center py-10">
                             {busca.trim() ? 'Nenhuma venda encontrada nessa busca.' : 'Sem entradas nesse período.'}
                         </p>
                     ) : (
                         <ul className="space-y-2">
-                            {vendas.map((v, i) => {
-                                const novoDia = ordem === 'recentes' && (i === 0 || vendas[i - 1].dia !== v.dia);
-                                const pessoas = [v.closer && `Closer ${v.closer}`, v.sdr && `SDR ${v.sdr}`].filter(Boolean).join(' · ');
+                            {cartoes.map((c, i) => {
+                                const novoDia = ordem === 'recentes' && (i === 0 || cartoes[i - 1].dia !== c.dia);
+                                const pessoas = [c.closer && `Closer ${c.closer}`, c.sdr && `SDR ${c.sdr}`].filter(Boolean).join(' · ');
                                 return (
-                                    <li key={v.chave}>
+                                    <li key={c.chave}>
                                         {novoDia && (
                                             <div className={`flex items-center justify-between text-[10px] font-bold uppercase tracking-wide text-sec px-1 ${i === 0 ? 'mb-2' : 'mt-4 mb-2'}`}>
-                                                <span>{diaDaSemana(v.dia)}, {diaMes(v.dia, cruzaAno)}</span>
-                                                <span className="tabular-nums">{formatBRL(somaPorDia.get(v.dia) || 0)}</span>
+                                                <span>{diaDaSemana(c.dia)}, {diaMes(c.dia, cruzaAno)}</span>
+                                                <span className="tabular-nums">{formatBRL(somar(somaPorDia.get(c.dia) || []))}</span>
                                             </div>
                                         )}
                                         <div className="rounded-xl p-3" style={{ background: 'var(--bg-app)', border: '1px solid var(--border-str)' }}>
                                             <div className="flex items-start justify-between gap-3">
                                                 <div className="min-w-0">
-                                                    <p className="text-[13px] font-bold truncate">{v.lead}</p>
+                                                    <p className="text-[13px] font-bold truncate">{c.lead}</p>
                                                     <p className="text-[11px] text-sec mt-0.5">
-                                                        {ordem === 'valor' && <>{diaMes(v.dia, cruzaAno)}{pessoas || v.produtos.length ? ' · ' : ''}</>}
+                                                        {ordem === 'valor' && <>{diaMes(c.dia, cruzaAno)}{pessoas || c.produtos.length ? ' · ' : ''}</>}
                                                         {pessoas}
-                                                        {pessoas && v.produtos.length > 0 ? ' · ' : ''}
-                                                        {v.produtos.join(', ')}
+                                                        {pessoas && c.produtos.length > 0 ? ' · ' : ''}
+                                                        {c.produtos.join(', ')}
                                                     </p>
                                                 </div>
-                                                <p className="text-[13px] font-black tabular-nums shrink-0">{formatBRL(v.total)}</p>
+                                                <p className="text-[13px] font-black tabular-nums shrink-0">{formatBRL(c.total)}</p>
                                             </div>
                                             <ul className="mt-2 pt-2 border-t space-y-1" style={{ borderColor: 'var(--border)' }}>
-                                                {v.linhas.map(l => (
-                                                    <li key={l.id_venda} className="flex items-center justify-between gap-2 text-[11px]">
+                                                {c.linhas.map(l => (
+                                                    <li key={`${l.id_venda}-${l.parcela ?? 0}`} className="flex items-center justify-between gap-2 text-[11px]">
                                                         <span className="flex items-center gap-1.5 min-w-0 text-sec">
-                                                            <span className="truncate">
-                                                                {l.forma}{l.parcelas > 1 ? ` · ${l.parcelas}x` : ''}
-                                                                {l.status === 'pago' && l.recebimento && l.recebimento !== l.dia ? ` · recebido ${diaMes(l.recebimento)}` : ''}
-                                                            </span>
-                                                            <span className={`${l.status === 'pago' ? 'selo-pago' : 'selo-pendente'} shrink-0 rounded-full px-1.5 py-px text-[10px] font-bold`}>
-                                                                {l.status === 'pago' ? 'Pago' : 'Pendente'}
-                                                            </span>
+                                                            <span className="truncate">{detalhe(l)}</span>
+                                                            {tipo === 'faturamento' && (
+                                                                <span className={`${l.status === 'pago' ? 'selo-pago' : 'selo-pendente'} shrink-0 rounded-full px-1.5 py-px text-[10px] font-bold`}>
+                                                                    {l.status === 'pago' ? 'Pago' : 'Pendente'}
+                                                                </span>
+                                                            )}
                                                         </span>
                                                         <span className="tabular-nums font-semibold shrink-0">{formatBRL(l.valor)}</span>
                                                     </li>
@@ -252,9 +296,13 @@ export function EntradasFaturamento({ projectId, startDate, endDate, recorteInic
                     )}
                 </div>
 
-                {entradas && vendas.length > 0 && (
+                {entradas && cartoes.length > 0 && (
                     <div className="px-4 sm:px-5 py-3 border-t text-[11px] text-sec flex justify-between gap-3" style={{ borderColor: 'var(--border-str)' }}>
-                        <span>{vendas.length} {vendas.length === 1 ? 'venda' : 'vendas'} · {lancamentos} {lancamentos === 1 ? 'lançamento' : 'lançamentos'}</span>
+                        <span>
+                            {tipo === 'caixa'
+                                ? `${lancamentos} ${lancamentos === 1 ? 'recebimento' : 'recebimentos'} · ${vendas} ${vendas === 1 ? 'venda' : 'vendas'}`
+                                : `${vendas} ${vendas === 1 ? 'venda' : 'vendas'} · ${lancamentos} ${lancamentos === 1 ? 'lançamento' : 'lançamentos'}`}
+                        </span>
                         <span className="tabular-nums font-bold" style={{ color: 'var(--text-pri)' }}>{formatBRL(totalMostrado)}</span>
                     </div>
                 )}

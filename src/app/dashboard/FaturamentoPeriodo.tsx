@@ -4,7 +4,7 @@ import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContai
 import type { MouseHandlerDataParam } from 'recharts';
 import { ChevronRight } from 'lucide-react';
 import type { SerieFaturamento, PontoFaturamento } from '@/lib/serieFaturamento';
-import type { RecorteEntradas } from './EntradasFaturamento';
+import type { RecorteEntradas } from './ListaEntradas';
 
 // "YYYY-MM-DD" → "24/11" (ou "24/11/26" quando o período cruza anos)
 const diaMes = (d: string, comAno = false) => `${d.slice(8, 10)}/${d.slice(5, 7)}${comAno ? `/${d.slice(2, 4)}` : ''}`;
@@ -82,7 +82,7 @@ export function FaturamentoPeriodo({ serie, formatBRL, tooltipContentStyle, TEXT
             <div className="flex items-start justify-between gap-3">
                 {onVerEntradas && total > 0 ? (
                     <button type="button" onClick={() => onVerEntradas()} className="min-w-0 text-left rounded-lg -m-1 p-1 hover:bg-white/[0.03] transition-colors"
-                        title="Ver as vendas que somam o faturamento do período">
+                        title="Ver o que soma o faturamento do período">
                         {resumo}
                     </button>
                 ) : (

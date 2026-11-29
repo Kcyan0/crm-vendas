@@ -4,7 +4,7 @@ import supabase from '@/lib/db';
 import { baseGateway, caixaInPeriod } from '@/lib/financial';
 import { filtroCallOuEntrada } from '@/lib/periodoLead';
 import { serieFaturamento } from '@/lib/serieFaturamento';
-import { consultaVendasFaturamento, leadContaNoFaturamento } from '@/lib/vendasFaturamento';
+import { consultaVendasFaturamento, consultasVendasCaixa, leadContaNoFaturamento } from '@/lib/vendasFaturamento';
 
 async function fetchAll(queryBuilder: any) {
     let allData: any[] = [];
@@ -41,18 +41,15 @@ export async function GET(request: Request) {
         // Leads no período: pela data da call; sem call, pela data de entrada
         const leadNoPeriodo = filtroCallOuEntrada(startDate, endDate, { gte: startVendaFilter, lt: endFilter });
 
-        const startDateObj = new Date(`${startDate}T00:00:00Z`);
-        startDateObj.setFullYear(startDateObj.getFullYear() - 2); // 24 months back
-        const caixaStartBoundary = startDateObj.toISOString().split('T')[0];
-
         // O lead de cada venda vem junto dela (status, OFF e donos): vendas válidas, ticket e comissões.
         // Antes eram todos os leads do projeto numa consulta à parte, a mais pesada da Dashboard (2026-11-27).
         const LEAD_DA_VENDA = 'leads!inner(status_atual, off_metricas, id_sdr_responsavel, id_closer_responsavel)';
-        const doProjeto = <Q,>(q: Q): Q => (projectId ? (q as unknown as { eq(coluna: string, valor: string): Q }).eq('leads.id_projeto', projectId) : q);
         const CAIXA_SELECT_M = `id_venda, id_oportunidade, id_closer, valor_bruto, valor_liquido_caixa, numero_parcelas, data_venda, data_recebimento, forma_pagamento, id_lead, ${LEAD_DA_VENDA}`;
         // Leads no período (call; sem call, entrada), sem OFF: Leads Totais, funil, chargeback e status
         let leadsDoPeriodoQuery = supabase.from('leads').select('id_lead, nome, status_atual, motivo_reembolso').or(leadNoPeriodo).eq('off_metricas', false);
         if (projectId) leadsDoPeriodoQuery = leadsDoPeriodoQuery.eq('id_projeto', projectId);
+
+        const [caixaComDataQuery, caixaSemDataQuery] = consultasVendasCaixa(supabase, CAIXA_SELECT_M, startDate, endDate, startVendaFilter, endFilter, projectId);
 
         // Todas as consultas independentes saem juntas (antes eram ~10 idas ao banco, uma depois da outra).
         // Cada fetchAll tem .order estável para a paginação de 1000 em 1000 não repetir nem pular linhas.
@@ -62,31 +59,10 @@ export async function GET(request: Request) {
             fetchAll(consultaVendasFaturamento(supabase,
                 `id_venda, id_oportunidade, valor_bruto, data_venda, id_lead, forma_pagamento, status_pagamento, ${LEAD_DA_VENDA}`,
                 startVendaFilter, endFilter, projectId)),
-            // ─── 2. CAIXA LÍQUIDO: pagamentos recebidos no período (só pago) pela data de recebimento.
-            // Duas consultas porque .lte('data_recebimento') descarta as linhas com data_recebimento NULL;
-            // para essas, caixaInPeriod usa a data da venda.
-            // Recebido antes do período só cai nele se for parcelado: os pagamentos à vista antigos ficam no banco
-            // (dão zero no caixaInPeriod), e a consulta cai de ~1100 linhas para ~140.
-            fetchAll(
-                doProjeto(supabase
-                    .from('vendas')
-                    .select(CAIXA_SELECT_M)
-                    .eq('status_pagamento', 'pago')
-                    .gte('data_recebimento', caixaStartBoundary)
-                    .lte('data_recebimento', endDate)
-                    .or(`data_recebimento.gte.${startDate},numero_parcelas.gt.1`))
-                    .order('id_venda', { ascending: true })
-            ),
-            fetchAll(
-                doProjeto(supabase
-                    .from('vendas')
-                    .select(CAIXA_SELECT_M)
-                    .eq('status_pagamento', 'pago')
-                    .is('data_recebimento', null)
-                    .gte('data_venda', startVendaFilter)
-                    .lt('data_venda', endFilter))
-                    .order('id_venda', { ascending: true })
-            ),
+            // ─── 2. CAIXA LÍQUIDO: pagamentos recebidos no período (só pago) pela data de recebimento,
+            // em duas consultas (com e sem data de recebimento). As mesmas da lista de entradas do caixa.
+            fetchAll(caixaComDataQuery),
+            fetchAll(caixaSemDataQuery),
             // ─── Usuários: nomes e % de comissão
             supabase
                 .from('usuarios')

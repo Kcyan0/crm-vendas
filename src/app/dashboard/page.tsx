@@ -6,7 +6,7 @@ import { useAoVivo } from "@/lib/useAoVivo";
 import { Settings } from "lucide-react";
 import { DashboardGrid } from "./DashboardGrid";
 import { Destaques } from "./Destaques";
-import { EntradasFaturamento, type RecorteEntradas } from "./EntradasFaturamento";
+import { ListaEntradas, type RecorteEntradas, type TipoLista } from "./ListaEntradas";
 
 import {
     TrendingUp,
@@ -285,9 +285,10 @@ export default function Dashboard() {
     const ultimoPedido = useRef(0);
     // Tempo real: sobe a cada aviso de mudança; Destaques e Metas buscam de novo quando muda
     const [versaoAoVivo, setVersaoAoVivo] = useState(0);
-    // Lista das vendas que somam o faturamento (clique na Receita Bruta ou no gráfico); recorte = um dia ou semana do gráfico
-    const [entradasAbertas, setEntradasAbertas] = useState<{ recorte: RecorteEntradas | null } | null>(null);
-    const abrirEntradas = useCallback((recorte?: RecorteEntradas) => setEntradasAbertas({ recorte: recorte ?? null }), []);
+    // Lista do que soma o faturamento (Receita Bruta ou gráfico) ou o caixa (Caixa Líquido); recorte = um dia ou semana do gráfico
+    const [entradasAbertas, setEntradasAbertas] = useState<{ tipo: TipoLista; recorte: RecorteEntradas | null } | null>(null);
+    const abrirFaturamento = useCallback((recorte?: RecorteEntradas) => setEntradasAbertas({ tipo: 'faturamento', recorte: recorte ?? null }), []);
+    const abrirCaixa = useCallback(() => setEntradasAbertas({ tipo: 'caixa', recorte: null }), []);
     const fecharEntradas = useCallback(() => setEntradasAbertas(null), []);
 
     const aplicarDados = ({ data, perfData, perfTodayData }: DadosDashboard, start?: string, end?: string) => {
@@ -386,8 +387,8 @@ export default function Dashboard() {
         new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(val || 0);
 
     const cards = [
-        { title: "Receita Bruta", value: formatBRL(metrics?.receita || 0), icon: TrendingUp, onClick: () => abrirEntradas() },
-        { title: "Caixa Líquido", value: formatBRL(metrics?.caixaLiquido || 0), icon: DollarSign },
+        { title: "Receita Bruta", value: formatBRL(metrics?.receita || 0), icon: TrendingUp, onClick: () => abrirFaturamento(), temValor: (metrics?.receita || 0) > 0 },
+        { title: "Caixa Líquido", value: formatBRL(metrics?.caixaLiquido || 0), icon: DollarSign, onClick: abrirCaixa, temValor: (metrics?.caixaLiquido || 0) !== 0 },
         { title: "Ticket Médio", value: formatBRL(metrics?.ticketMedio || 0), icon: BarChart2 },
         { title: "Leads Totais", value: metrics?.leadsTotais || 0, icon: Users },
         { title: "Vendas Concluídas", value: metrics?.vendasTotais || 0, icon: BriefcaseBusiness },
@@ -484,11 +485,11 @@ export default function Dashboard() {
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4 mb-8">
                 {cards.map((card, idx) => {
                     const Icon = card.icon;
-                    // Receita Bruta abre a lista das vendas do período (fora do modo Layout e com faturamento)
-                    const abrir = card.onClick && !isEditMode && !isLoading && (metrics?.receita || 0) > 0 ? card.onClick : undefined;
+                    // Receita Bruta e Caixa Líquido abrem a lista do que soma o card (fora do modo Layout e com valor)
+                    const abrir = card.onClick && card.temValor && !isEditMode && !isLoading ? card.onClick : undefined;
                     const Cartao = abrir ? 'button' : 'div';
                     return (
-                        <Cartao key={idx} {...(abrir ? { type: 'button' as const, onClick: abrir, title: 'Ver as vendas que somam o faturamento do período' } : {})}
+                        <Cartao key={idx} {...(abrir ? { type: 'button' as const, onClick: abrir, title: `Ver o que soma ${card.title === 'Caixa Líquido' ? 'o caixa' : 'o faturamento'} do período` } : {})}
                             className="glass-panel p-5 flex flex-col justify-between hover:-translate-y-1 transition-transform text-left">
                             <div className="flex justify-between items-start mb-4">
                                 <div className="p-2.5 rounded-lg" style={{ background: 'rgba(var(--accent-rgb),0.12)' }}>
@@ -538,12 +539,12 @@ export default function Dashboard() {
                 TEXT_SEC={TEXT_SEC} LIME={LIME} tooltipStyle={tooltipStyle}
                 renderTicketDonut={renderTicketDonut}
                 user={user} selectedProject={selectedProject}
-                isEditMode={isEditMode} onVerEntradas={abrirEntradas}
+                isEditMode={isEditMode} onVerEntradas={abrirFaturamento}
             />
 
             {entradasAbertas && (
-                <EntradasFaturamento
-                    projectId={selectedProject?.id_projeto}
+                <ListaEntradas
+                    tipo={entradasAbertas.tipo} projectId={selectedProject?.id_projeto}
                     // O período dos números na tela (o filtro digitado só vale depois do Filtrar)
                     startDate={metrics?.period?.startDate} endDate={metrics?.period?.endDate}
                     recorteInicial={entradasAbertas.recorte} versao={versaoAoVivo}
