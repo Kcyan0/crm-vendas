@@ -6,7 +6,7 @@ import { todayBrasilia, startOfDayBrasiliaISO } from '@/lib/brasilia';
 import { CARGOS_GESTAO, STATUS_COM_CALL, emailsDosUsuarios, horaBrasilia, mandarParaEmails, marcarNovas } from '@/lib/avisosPush';
 
 /**
- * Relógio dos avisos (2026-11-27): o banco chama esta rota a cada minuto (pg_cron, ver
+ * Relógio dos avisos (2026-11-27): o banco chama esta rota a cada 5 minutos (pg_cron, ver
  * db/add_avisos_call.sql). Regras em src/lib/avisosPush.ts:
  * - 1 hora antes de cada call, aviso para o closer do lead;
  * - às 9h (Brasília), resumo do dia: closer recebe as calls dele; Admin e Expert, o total do time.
@@ -46,6 +46,8 @@ async function avisosDaHora(agora: Date): Promise<Envio[]> {
         if (!email) return [];
         const inicio = new Date(c.data_call);
         const minutos = Math.max(1, Math.round((inicio.getTime() - agora.getTime()) / 60_000));
+        // Relógio a cada 5 min: a call aparece pela primeira vez entre 55 e 60 min antes ("1 hora");
+        // call marcada em cima da hora avisa na rodada seguinte, até 5 min depois
         const falta = minutos >= 55 ? '1 hora' : `${minutos} min`;
         const chave = `1h:lead:${c.id_lead}:${inicio.toISOString().slice(0, 16)}`; // remarcada = outra chave, avisa de novo
         return [{ chave, emails: new Set([email]), aviso: { titulo: `Call em ${falta} · ${horaBrasilia.format(inicio)}`, corpo: c.nome.trim(), url: '/', tag: chave } }];

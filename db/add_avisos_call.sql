@@ -31,7 +31,7 @@ CREATE TABLE IF NOT EXISTS avisos_call_enviados (
 ALTER TABLE push_inscricoes ENABLE ROW LEVEL SECURITY;
 ALTER TABLE avisos_call_enviados ENABLE ROW LEVEL SECURITY;
 
--- 3. Relógio: a cada minuto o banco chama o CRM, que manda os avisos que
+-- 3. Relógio: a cada 5 minutos o banco chama o CRM, que manda os avisos que
 --    estiverem na hora. Troque COLE_AQUI_O_CRON_SECRET pelo
 --    mesmo CRON_SECRET cadastrado na Vercel.
 CREATE EXTENSION IF NOT EXISTS pg_cron;
@@ -42,7 +42,7 @@ WHERE EXISTS (SELECT 1 FROM cron.job WHERE jobname = 'avisos-de-call');
 
 SELECT cron.schedule(
     'avisos-de-call',
-    '* * * * *',
+    '*/5 * * * *', -- a cada 5 min (até 2026-11-28 era a cada minuto, o que pesava no banco do plano grátis)
     $$
     SELECT net.http_get(
         url := 'https://crm-vendas-5cr9.vercel.app/api/push/calls',
@@ -53,6 +53,8 @@ SELECT cron.schedule(
 );
 
 -- Para desligar os avisos: SELECT cron.unschedule('avisos-de-call');
+-- Para mudar só o intervalo, sem rodar tudo de novo:
+--   SELECT cron.alter_job((SELECT jobid FROM cron.job WHERE jobname = 'avisos-de-call'), schedule := '*/5 * * * *');
 -- ============================================================
 -- FIM DA MIGRAÇÃO
 -- ============================================================
