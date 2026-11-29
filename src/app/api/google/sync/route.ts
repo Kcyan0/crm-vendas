@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import supabase from '@/lib/db';
-import { createClient } from '@/lib/supabase/server';
+import { usuarioLogado } from '@/lib/supabase/server';
 import { comAviso } from '@/lib/avisarMudanca';
 
 async function getValidAccessToken(userEmail: string): Promise<string | null> {
@@ -34,8 +34,7 @@ async function rotaPOST(request: Request) {
         const body = await request.json();
         const { month } = body; // formato: YYYY-MM
 
-        const supabaseAuth = await createClient();
-        const { data: { user } } = await supabaseAuth.auth.getUser();
+        const user = await usuarioLogado();
         if (!user?.email) return NextResponse.json({ error: 'Não autenticado' }, { status: 401 });
 
         const token = await getValidAccessToken(user.email);

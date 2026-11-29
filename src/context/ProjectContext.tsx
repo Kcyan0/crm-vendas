@@ -37,7 +37,10 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
         const fetchUserDataAndProjects = async () => {
             const loadUser = async () => {
                 const supabase = createClient();
-                const { data: { user: authUser } } = await supabase.auth.getUser();
+                // Crachá guardado no aparelho, sem perguntar ao serviço de login (que consulta o banco).
+                // Só serve para mostrar nome e cargo; quem confere o login de verdade é o servidor.
+                const { data: { session } } = await supabase.auth.getSession();
+                const authUser = session?.user;
                 if (authUser && authUser.email) {
                     // Look up the user's role AND name in our usuarios table
                     const { data: dbUser } = await supabase

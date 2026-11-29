@@ -4,7 +4,7 @@ import { logActivity } from '@/lib/logger';
 import { fetchAll } from '@/lib/fetchAll';
 import { dataDeReferenciaLocal, filtroCallOuEntrada } from '@/lib/periodoLead';
 import { validarMotivoLoss } from '@/lib/motivosLoss';
-import { createClient } from '@/lib/supabase/server';
+import { usuarioLogado } from '@/lib/supabase/server';
 import { comAviso } from '@/lib/avisarMudanca';
 
 // Lotes de 200 ids para a URL do .in() não ficar gigante; os lotes rodam em paralelo
@@ -213,8 +213,7 @@ async function rotaPUT(request: Request) {
 
                 // Quem marcou é identificado por id_usuario (há pessoas com nomes iguais), pela sessão de login
                 let idUsuarioLoss: number | null = null;
-                const supabaseAuth = await createClient();
-                const { data: { user } } = await supabaseAuth.auth.getUser();
+                const user = await usuarioLogado();
                 if (user?.email && projetoId) {
                     const { data: usuario } = await supabase
                         .from('usuarios')

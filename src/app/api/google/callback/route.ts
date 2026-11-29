@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import supabase from '@/lib/db';
-import { createClient } from '@/lib/supabase/server';
+import { usuarioLogado } from '@/lib/supabase/server';
 
 export async function GET(request: Request) {
     const { searchParams } = new URL(request.url);
@@ -33,8 +33,7 @@ export async function GET(request: Request) {
         }
 
         // Pegar o email do usuário logado no Supabase Auth
-        const supabaseAuth = await createClient();
-        const { data: { user } } = await supabaseAuth.auth.getUser();
+        const user = await usuarioLogado();
 
         if (!user?.email) {
             return NextResponse.redirect(`${baseUrl}/login`);

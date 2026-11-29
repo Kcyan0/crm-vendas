@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
+import { usuarioLogado } from '@/lib/supabase/server';
 import supabase from '@/lib/db';
 import { fetchAll } from '@/lib/fetchAll';
 import { todayBrasilia, addDaysToDate, startOfDayBrasiliaISO } from '@/lib/brasilia';
@@ -13,8 +13,7 @@ type Destaque = {
 // Sem datas, vale o mês atual, como a Dashboard (/api/metrics) faz sem filtro. Fuso de Brasília.
 export async function GET(request: Request) {
     try {
-        const supabaseAuth = await createClient();
-        const { data: { user } } = await supabaseAuth.auth.getUser();
+        const user = await usuarioLogado();
         if (!user || !user.email) {
             return NextResponse.json({ error: 'Não autorizado' }, { status: 401 });
         }

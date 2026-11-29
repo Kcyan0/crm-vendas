@@ -95,7 +95,8 @@ function CalendarContent() {
   // Verificar status Google Calendar
   const checkGoogleStatus = useCallback(async () => {
     const supabase = createClient();
-    const { data: { user } } = await supabase.auth.getUser();
+    const { data: { session } } = await supabase.auth.getSession(); // crachá do aparelho, sem consultar o login
+    const user = session?.user;
     if (!user?.email) return;
     const res = await fetch(`/api/google/status?email=${encodeURIComponent(user.email)}`);
     const data = await res.json();

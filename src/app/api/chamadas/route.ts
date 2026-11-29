@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import supabase from '@/lib/db';
-import { createClient } from '@/lib/supabase/server';
+import { usuarioLogado } from '@/lib/supabase/server';
 import { comAviso } from '@/lib/avisarMudanca';
 
 export async function GET(request: Request) {
@@ -85,8 +85,7 @@ async function rotaPOST(request: Request) {
 
             // 2. Fallback para quem está criando logado (Admin)
             if (!targetEmail) {
-                const supabaseAuth = await createClient();
-                const { data: { user } } = await supabaseAuth.auth.getUser();
+                const user = await usuarioLogado();
                 if (user?.email) targetEmail = user.email;
             }
 
@@ -146,8 +145,7 @@ async function rotaPUT(request: Request) {
                 }
 
                 if (!targetEmail) {
-                    const supabaseAuth = await createClient();
-                    const { data: { user } } = await supabaseAuth.auth.getUser();
+                    const user = await usuarioLogado();
                     if (user?.email) targetEmail = user.email;
                 }
 
@@ -188,8 +186,7 @@ async function rotaDELETE(request: Request) {
                 }
 
                 if (!targetEmail) {
-                    const supabaseAuth = await createClient();
-                    const { data: { user } } = await supabaseAuth.auth.getUser();
+                    const user = await usuarioLogado();
                     if (user?.email) targetEmail = user.email;
                 }
                 

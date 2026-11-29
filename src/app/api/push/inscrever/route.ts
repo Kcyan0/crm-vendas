@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import supabase from '@/lib/db';
-import { createClient } from '@/lib/supabase/server';
+import { usuarioLogado } from '@/lib/supabase/server';
 import { enviarPush, pushConfigurado } from '@/lib/push';
 
 /**
@@ -12,8 +12,7 @@ import { enviarPush, pushConfigurado } from '@/lib/push';
  */
 
 async function emailLogado(): Promise<string | null> {
-    const auth = await createClient();
-    const { data: { user } } = await auth.auth.getUser();
+    const user = await usuarioLogado();
     return user?.email ? user.email.trim().toLowerCase() : null;
 }
 

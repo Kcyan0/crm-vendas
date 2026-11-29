@@ -31,9 +31,10 @@ export async function updateSession(request: NextRequest) {
     }
   )
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  // Confere o login pelo carimbo do crachá, sem consultar o serviço de login (e o banco) a
+  // cada tela; também renova o crachá vencido. Ver usuarioLogado em ./server.ts (2026-11-29).
+  const { data } = await supabase.auth.getClaims()
+  const user = data?.claims ?? null
 
   const isAuthRoute = request.nextUrl.pathname.startsWith('/login')
   

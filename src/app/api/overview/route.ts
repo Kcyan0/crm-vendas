@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import supabase from '@/lib/db';
-import { createClient } from '@/lib/supabase/server';
+import { usuarioLogado } from '@/lib/supabase/server';
 import { fetchAll } from '@/lib/fetchAll';
 import { caixaInPeriod } from '@/lib/financial';
 import { todayBrasilia } from '@/lib/brasilia';
@@ -40,8 +40,7 @@ export async function GET(request: Request) {
         const caixaStartBoundary = caixaDesde.toISOString().split('T')[0];
 
         // Get the logged-in user's projects
-        const supabaseAuth = await createClient();
-        const { data: { user } } = await supabaseAuth.auth.getUser();
+        const user = await usuarioLogado();
         if (!user?.email) return NextResponse.json({ error: 'Não autenticado' }, { status: 401 });
 
         const { data: userRows } = await supabase

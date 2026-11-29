@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
+import { usuarioLogado } from '@/lib/supabase/server';
 import supabase from '@/lib/db';
 import { fetchAll } from '@/lib/fetchAll';
 import { logActivity } from '@/lib/logger';
@@ -13,8 +13,7 @@ const CLOSED_FILTER = `(${FOLLOW_CLOSED_STATUSES.map(s => `"${s}"`).join(',')})`
 // GET ?projectId=X&summary=1  → só o número de atrasados (contador do menu)
 export async function GET(request: Request) {
     try {
-        const supabaseAuth = await createClient();
-        const { data: { user } } = await supabaseAuth.auth.getUser();
+        const user = await usuarioLogado();
         if (!user || !user.email) {
             return NextResponse.json({ error: 'Não autorizado' }, { status: 401 });
         }
@@ -132,8 +131,7 @@ export async function GET(request: Request) {
 // POST { id_lead, data_proximo?: "YYYY-MM-DD", observacao? } → registra o follow feito agora
 async function rotaPOST(request: Request) {
     try {
-        const supabaseAuth = await createClient();
-        const { data: { user } } = await supabaseAuth.auth.getUser();
+        const user = await usuarioLogado();
         if (!user || !user.email) {
             return NextResponse.json({ error: 'Não autorizado' }, { status: 401 });
         }

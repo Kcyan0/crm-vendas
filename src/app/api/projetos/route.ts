@@ -1,11 +1,10 @@
 import { NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
+import { usuarioLogado } from '@/lib/supabase/server';
 import supabaseAdmin from '@/lib/db';
 
 export async function GET() {
     try {
-        const supabase = await createClient();
-        const { data: { user } } = await supabase.auth.getUser();
+        const user = await usuarioLogado();
 
         if (!user || !user.email) {
             return NextResponse.json({ projetos: [] });
@@ -43,8 +42,7 @@ export async function GET() {
 
 export async function POST(request: Request) {
     try {
-        const supabase = await createClient();
-        const { data: { user } } = await supabase.auth.getUser();
+        const user = await usuarioLogado();
 
         if (!user || !user.email) {
             return NextResponse.json({ error: 'Não autorizado' }, { status: 401 });
@@ -65,7 +63,7 @@ export async function POST(request: Request) {
         const { error: userError } = await supabaseAdmin
             .from('usuarios')
             .insert({
-                nome: user.user_metadata?.full_name || user.email.split('@')[0],
+                nome: user.nome || user.email.split('@')[0],
                 email: user.email,
                 tipo: 'ADMIN',
                 id_projeto: data.id_projeto,
