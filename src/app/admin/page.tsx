@@ -104,13 +104,15 @@ export default function AdminPage() {
     const [showFilter, setShowFilter]     = useState(false);
 
     const LIMIT = 40;
+    const INTERVALO_AUTO_MS = 60_000;
     const offset = useRef(0);
-    const intervalRef = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
+    const ultimaBusca = useRef(0);
 
     /* ─── Fetch ──────────────────────────────────────────────────────── */
-    const fetchAtividades = useCallback(async (reset = true) => {
+    // silencioso: atualização automática, sem trocar a lista pelo esqueleto de carregando
+    const fetchAtividades = useCallback(async (reset = true, silencioso = false) => {
         if (!selectedProject?.id_projeto) return;
-        if (reset) { setLoading(true); offset.current = 0; }
+        if (reset) { if (!silencioso) setLoading(true); offset.current = 0; }
         else        setLoadingMore(true);
 
         const o = reset ? 0 : offset.current;
@@ -135,6 +137,7 @@ export default function AdminPage() {
             }
             setTotal(json.total || 0);
             setLastRefresh(new Date());
+            ultimaBusca.current = Date.now();
         } catch (e) {
             console.error(e);
         } finally {
@@ -145,12 +148,24 @@ export default function AdminPage() {
 
     useEffect(() => { fetchAtividades(true); }, [fetchAtividades]);
 
-    /* ─── Auto-refresh every 30s ─────────────────────────────────────── */
+    /* ─── Atualização automática ─────────────────────────────────────
+       A cada 1 min e só com a aba visível (2026-11-29, banco do plano grátis no limite):
+       antes buscava a cada 30 s mesmo com a aba escondida, quase 3 mil buscas por dia
+       com a tela aberta. Ao voltar para a aba, busca na hora se passou 1 min.
+       Quem clicou em "Carregar mais" está lendo o histórico: a lista não volta ao começo. */
     useEffect(() => {
-        if (autoRefresh) {
-            intervalRef.current = setInterval(() => fetchAtividades(true), 30000);
-        }
-        return () => clearInterval(intervalRef.current);
+        if (!autoRefresh) return;
+        const atualizar = () => {
+            if (document.hidden || offset.current > LIMIT) return;
+            if (Date.now() - ultimaBusca.current < INTERVALO_AUTO_MS / 2) return; // acabou de buscar
+            fetchAtividades(true, true);
+        };
+        const id = setInterval(atualizar, INTERVALO_AUTO_MS);
+        document.addEventListener("visibilitychange", atualizar);
+        return () => {
+            clearInterval(id);
+            document.removeEventListener("visibilitychange", atualizar);
+        };
     }, [autoRefresh, fetchAtividades]);
 
     /* ─── Filtered list (client-side search) ─────────────────────────── */
@@ -199,7 +214,7 @@ export default function AdminPage() {
                             color: autoRefresh ? "var(--accent)" : "var(--text-sec)",
                             border: "1px solid var(--border-str)"
                         }}
-                        title={`Auto-refresh ${autoRefresh ? "ligado" : "desligado"} · Atualizado ${timeAgo(lastRefresh.toISOString())}`}
+                        title={`${autoRefresh ? "Atualiza sozinho a cada 1 min, com a aba aberta" : "Atualização automática desligada"} · Atualizado ${timeAgo(lastRefresh.toISOString())}`}
                     >
                         <RefreshCw size={13} className={autoRefresh ? "animate-spin" : ""} style={{ animationDuration: "3s" }} />
                         {autoRefresh ? "Ao vivo" : "Pausado"}
