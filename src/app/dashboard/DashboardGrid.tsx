@@ -42,7 +42,7 @@ const DEFAULT_LAYOUT = [
 
 export function DashboardGrid({
     metrics, sdrs, closers, formatBRL, CHART_COLORS, TEXT_SEC, LIME, tooltipStyle, renderTicketDonut,
-    user, selectedProject, isEditMode
+    user, selectedProject, isEditMode, onVerEntradas
 }: any) {
     const [layoutOrder, setLayoutOrder] = useState<string[]>(DEFAULT_LAYOUT);
     // Quadros ocultos no modo Layout, por usuário e por projeto, guardados ao lado da ordem (prefs["ocultos:<projeto>"])
@@ -139,7 +139,9 @@ export function DashboardGrid({
             colSpan: "col-span-1 md:col-span-2 xl:col-span-4",
             render: () => metrics ? (
                 <FaturamentoPeriodo serie={metrics.faturamentoSerie} formatBRL={formatBRL}
-                    tooltipContentStyle={tooltipStyle.contentStyle} TEXT_SEC={TEXT_SEC} />
+                    tooltipContentStyle={tooltipStyle.contentStyle} TEXT_SEC={TEXT_SEC}
+                    // No modo Layout o clique é para arrastar o quadro, não abre a lista
+                    onVerEntradas={isEditMode ? undefined : onVerEntradas} />
             ) : null
         },
         statusLeads: {

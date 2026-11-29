@@ -217,3 +217,15 @@ button.btn-primary:active { transform: translateY(0); }
 [data-mode="cinza"] .fat-periodo,
 [data-mode="branco"] .fat-periodo { --fat-linha: color-mix(in srgb, var(--accent) 70%, #000); --fat-ponto: #EA580C; }
 .fat-periodo-legenda { color: var(--text-sec); border: 1px solid var(--border-str); background: var(--bg-app); }
+
+/* Lista de entradas do faturamento (abre ao clicar na Receita Bruta ou no gráfico, 2026-11-29):
+   selo de pago na cor de destaque e de pendente em âmbar; nos modos claros, mais escuros */
+.selo-pago     { color: var(--accent); background: rgba(var(--accent-rgb), 0.12); }
+.selo-pendente { color: #f59e0b; background: rgba(245, 158, 11, 0.12); }
+[data-mode="cinza"] .selo-pago,
+[data-mode="branco"] .selo-pago { color: color-mix(in srgb, var(--accent) 55%, #000); background: rgba(var(--accent-rgb), 0.16); }
+[data-mode="cinza"] .selo-pendente,
+[data-mode="branco"] .selo-pendente { color: #b45309; background: rgba(245, 158, 11, 0.14); }
+.filtro-entradas { color: var(--text-sec); border: 1px solid var(--border-str); background: var(--bg-app); }
+.filtro-entradas:hover { color: var(--text-pri); }
+.filtro-entradas.ativo { color: var(--text-pri); border-color: var(--accent); background: rgba(var(--accent-rgb), 0.10); }

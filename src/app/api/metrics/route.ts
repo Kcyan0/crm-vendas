@@ -4,6 +4,7 @@ import supabase from '@/lib/db';
 import { baseGateway, caixaInPeriod } from '@/lib/financial';
 import { filtroCallOuEntrada } from '@/lib/periodoLead';
 import { serieFaturamento } from '@/lib/serieFaturamento';
+import { consultaVendasFaturamento, leadContaNoFaturamento } from '@/lib/vendasFaturamento';
 
 async function fetchAll(queryBuilder: any) {
     let allData: any[] = [];
@@ -56,16 +57,11 @@ export async function GET(request: Request) {
         // Todas as consultas independentes saem juntas (antes eram ~10 idas ao banco, uma depois da outra).
         // Cada fetchAll tem .order estável para a paginação de 1000 em 1000 não repetir nem pular linhas.
         const [vendasFat, caixaWithDate, caixaNoDate, usersRes, leadsDoPeriodo] = await Promise.all([
-            // ─── 1. FATURAMENTO: vendas do período (pago + pendente) pela data da venda
-            fetchAll(
-                doProjeto(supabase
-                    .from('vendas')
-                    .select(`id_venda, id_oportunidade, valor_bruto, data_venda, id_lead, forma_pagamento, status_pagamento, ${LEAD_DA_VENDA}`)
-                    .in('status_pagamento', ['pago', 'pendente'])
-                    .gte('data_venda', startVendaFilter)
-                    .lt('data_venda', endFilter))
-                    .order('id_venda', { ascending: true })
-            ),
+            // ─── 1. FATURAMENTO: vendas do período (pago + pendente) pela data da venda.
+            // Mesma consulta da lista de entradas que abre ao clicar no faturamento (/api/faturamento/entradas)
+            fetchAll(consultaVendasFaturamento(supabase,
+                `id_venda, id_oportunidade, valor_bruto, data_venda, id_lead, forma_pagamento, status_pagamento, ${LEAD_DA_VENDA}`,
+                startVendaFilter, endFilter, projectId)),
             // ─── 2. CAIXA LÍQUIDO: pagamentos recebidos no período (só pago) pela data de recebimento.
             // Duas consultas porque .lte('data_recebimento') descarta as linhas com data_recebimento NULL;
             // para essas, caixaInPeriod usa a data da venda.
@@ -107,7 +103,7 @@ export async function GET(request: Request) {
         // Mesmo critério do antigo .not('status_atual', 'in', '("Reembolsado","Loss")'), que também deixava de fora status nulo
         const leadsValidos = [...leadDaVenda]
             .map(([id_lead, l]) => ({ id_lead, ...l }))
-            .filter((l) => l.status_atual != null && l.status_atual !== 'Reembolsado' && l.status_atual !== 'Loss');
+            .filter((l) => leadContaNoFaturamento(l.status_atual));
         const validLeadIds = new Set<number>(leadsValidos.map((l) => l.id_lead));
         // ─── Filter sem off_metricas → usado APENAS para Ticket Médio ─────────────
         const validLeadIdsTicket = new Set<number>(leadsValidos.filter((l) => l.off_metricas === false).map((l) => l.id_lead));

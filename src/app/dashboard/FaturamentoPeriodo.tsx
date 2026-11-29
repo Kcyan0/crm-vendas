@@ -1,7 +1,10 @@
 "use client";
 import React from 'react';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
+import type { MouseHandlerDataParam } from 'recharts';
+import { ChevronRight } from 'lucide-react';
 import type { SerieFaturamento, PontoFaturamento } from '@/lib/serieFaturamento';
+import type { RecorteEntradas } from './EntradasFaturamento';
 
 // "YYYY-MM-DD" → "24/11" (ou "24/11/26" quando o período cruza anos)
 const diaMes = (d: string, comAno = false) => `${d.slice(8, 10)}/${d.slice(5, 7)}${comAno ? `/${d.slice(2, 4)}` : ''}`;
@@ -21,9 +24,9 @@ const abreviarBRL = (v: number) => {
 };
 
 // O recharts repassa o próprio contentStyle ao conteúdo e sobrescreveria um prop com esse nome: por isso "estilo"
-function TooltipFaturamento({ active, payload, formatBRL, estilo }: {
+function TooltipFaturamento({ active, payload, formatBRL, estilo, clicavel }: {
     active?: boolean; payload?: { payload: PontoFaturamento }[];
-    formatBRL: (v: number) => string; estilo: React.CSSProperties;
+    formatBRL: (v: number) => string; estilo: React.CSSProperties; clicavel?: boolean;
 }) {
     if (!active || !payload?.length) return null;
     const p = payload[0].payload;
@@ -35,13 +38,16 @@ function TooltipFaturamento({ active, payload, formatBRL, estilo }: {
         <div style={{ ...estilo, padding: '8px 12px' }}>
             <p className="text-[10px] font-semibold" style={{ color: 'var(--text-sec)' }}>{titulo}</p>
             <p className="text-sm font-black mt-0.5" style={{ color: 'var(--text-pri)' }}>{formatBRL(p.valor)}</p>
+            {clicavel && p.valor > 0 && <p className="text-[10px] mt-1" style={{ color: 'var(--text-sec)' }}>Clique para ver as entradas</p>}
         </div>
     );
 }
 
-export function FaturamentoPeriodo({ serie, formatBRL, tooltipContentStyle, TEXT_SEC }: {
+export function FaturamentoPeriodo({ serie, formatBRL, tooltipContentStyle, TEXT_SEC, onVerEntradas }: {
     serie?: SerieFaturamento; formatBRL: (v: number) => string;
     tooltipContentStyle: React.CSSProperties; TEXT_SEC: string;
+    /** Abre a lista das vendas; com um ponto do gráfico, só as daquele dia (ou semana). Sem ele (modo Layout), nada abre */
+    onVerEntradas?: (recorte?: RecorteEntradas) => void;
 }) {
     const pontos = serie?.pontos || [];
     const agrupamento = serie?.agrupamento || 'dia';
@@ -49,18 +55,39 @@ export function FaturamentoPeriodo({ serie, formatBRL, tooltipContentStyle, TEXT
     const total = pontos.reduce((s, p) => Math.round((s + p.valor) * 100) / 100, 0);
     const cruzaAno = pontos.length > 0 && pontos[0].inicio.slice(0, 4) !== pontos[pontos.length - 1].fim.slice(0, 4);
 
+    const clicarNoGrafico = (estado: MouseHandlerDataParam) => {
+        const ponto = estado?.activeIndex != null ? pontos[Number(estado.activeIndex)] : undefined;
+        if (ponto && ponto.valor > 0) onVerEntradas?.({ inicio: ponto.inicio, fim: ponto.fim });
+    };
+
+    const resumo = (
+        <>
+            <h3 className="text-xs sm:text-sm font-bold text-white">Faturamento no período</h3>
+            <p className="text-xl sm:text-2xl font-black text-white mt-1 tabular-nums">{formatBRL(total)}</p>
+            <p className="text-[10px] text-sec mt-0.5">
+                {agrupamento === 'semana'
+                    ? 'Período longo: cada ponto soma uma semana (segunda a domingo).'
+                    : 'Pago e pendente, pela data da venda.'}
+                {onVerEntradas && total > 0 && (
+                    <span className="ml-1 font-bold whitespace-nowrap" style={{ color: 'var(--fat-linha)' }}>
+                        Ver entradas<ChevronRight size={11} className="inline -mt-px" aria-hidden />
+                    </span>
+                )}
+            </p>
+        </>
+    );
+
     return (
         <div className="glass-panel fat-periodo p-4 sm:p-5 rounded-2xl h-full flex flex-col">
             <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                    <h3 className="text-xs sm:text-sm font-bold text-white">Faturamento no período</h3>
-                    <p className="text-xl sm:text-2xl font-black text-white mt-1 tabular-nums">{formatBRL(total)}</p>
-                    <p className="text-[10px] text-sec mt-0.5">
-                        {agrupamento === 'semana'
-                            ? 'Período longo: cada ponto soma uma semana (segunda a domingo).'
-                            : 'Pago e pendente, pela data da venda.'}
-                    </p>
-                </div>
+                {onVerEntradas && total > 0 ? (
+                    <button type="button" onClick={() => onVerEntradas()} className="min-w-0 text-left rounded-lg -m-1 p-1 hover:bg-white/[0.03] transition-colors"
+                        title="Ver as vendas que somam o faturamento do período">
+                        {resumo}
+                    </button>
+                ) : (
+                    <div className="min-w-0">{resumo}</div>
+                )}
                 <span className="fat-periodo-legenda shrink-0 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-bold">
                     <span className="w-2 h-2 rounded-full" style={{ background: 'var(--fat-linha)' }} />
                     {agrupamento === 'semana' ? 'Por semana' : 'Por dia'}
@@ -70,7 +97,9 @@ export function FaturamentoPeriodo({ serie, formatBRL, tooltipContentStyle, TEXT
             <div className="w-full mt-4" style={{ height: 240 }}>
                 {total > 0 ? (
                     <ResponsiveContainer width="100%" height={240}>
-                        <AreaChart data={pontos} margin={{ top: 10, right: 8, left: 0, bottom: 0 }}>
+                        <AreaChart data={pontos} margin={{ top: 10, right: 8, left: 0, bottom: 0 }}
+                            onClick={onVerEntradas ? clicarNoGrafico : undefined}
+                            style={onVerEntradas ? { cursor: 'pointer' } : undefined}>
                             <defs>
                                 <linearGradient id="fatPeriodoGradiente" x1="0" y1="0" x2="0" y2="1">
                                     <stop offset="0%" stopColor="var(--fat-linha)" stopOpacity={0.35} />
@@ -91,7 +120,7 @@ export function FaturamentoPeriodo({ serie, formatBRL, tooltipContentStyle, TEXT
                                 tick={{ fill: TEXT_SEC, fontSize: 10 }}
                             />
                             <Tooltip
-                                content={<TooltipFaturamento formatBRL={formatBRL} estilo={tooltipContentStyle} />}
+                                content={<TooltipFaturamento formatBRL={formatBRL} estilo={tooltipContentStyle} clicavel={!!onVerEntradas} />}
                                 cursor={{ stroke: 'var(--text-sec)', strokeWidth: 1, strokeDasharray: '4 4' }}
                             />
                             <Area
