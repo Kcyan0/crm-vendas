@@ -65,7 +65,6 @@ body {
   border: 1.5px dashed rgba(255, 255, 255, 0.1);
   border-radius: 12px;
 }
-[data-mode="cinza"] .kanban-col,
 [data-mode="branco"] .kanban-col {
   background: rgba(0, 0, 0, 0.02);
   border-color: rgba(0, 0, 0, 0.12);
@@ -100,8 +99,8 @@ option { background: var(--bg-surface); color: var(--text-pri); }
 /* Campo dentro de uma caixa que já tem fundo e borda (ex.: datas do Quadro de Leads): sem caixa dentro de caixa */
 .campo-limpo,
 .campo-limpo:focus { background: transparent; border: none; box-shadow: none; }
-/* No modo Preto, calendário, seletores e caixas de marcar do navegador também ficam escuros */
-[data-mode="preto"] { color-scheme: dark; }
+/* Nos modos Preto e Cinza (grafite), calendário, seletores e caixas de marcar do navegador também ficam escuros */
+[data-mode="preto"], [data-mode="cinza"] { color-scheme: dark; }
 /* Celular e tablet: campo com letra menor que 16px faz o iPhone dar zoom ao tocar, e a tela fica ampliada */
 @media (pointer: coarse) {
   input, select, textarea { font-size: 16px; }
@@ -158,24 +157,20 @@ button.btn-primary:active { transform: translateY(0); }
 .border-str { border-color: var(--border-str) !important; }
 
 /* ── Light Mode: text-white override ─────────────────────────────────────── */
-/* Overrides text-white in light modes except inside explicitly colored elements */
-[data-mode="cinza"] .text-white,
+/* Overrides text-white in light modes (só o Branco desde 2026-11-29) except inside explicitly colored elements */
 [data-mode="branco"] .text-white {
   color: var(--text-pri) !important;
 }
 /* Keep white text on accent backgrounds */
-[data-mode="cinza"] .bg-accent .text-white,
 [data-mode="branco"] .bg-accent .text-white,
-[data-mode="cinza"] .bg-accent-text,
 [data-mode="branco"] .bg-accent-text {
   color: var(--accent-text) !important;
 }
 
-/* ── Modal Surface: dark in preto, white in cinza/branco ─────────────────── */
+/* ── Modal Surface: escura no Preto e no Cinza (grafite), branca no Branco ── */
 .modal-surface {
   background: var(--bg-surface);
 }
-[data-mode="cinza"] .modal-surface,
 [data-mode="branco"] .modal-surface {
   background: #FFFFFF;
 }
@@ -196,7 +191,6 @@ button.btn-primary:active { transform: translateY(0); }
   color: #f59e0b;
   border: 1px solid rgba(245, 158, 11, 0.45);
 }
-[data-mode="cinza"] .selo-a-definir,
 [data-mode="branco"] .selo-a-definir {
   background: rgba(245, 158, 11, 0.14);
   color: #b45309;
@@ -208,13 +202,11 @@ button.btn-primary:active { transform: translateY(0); }
 .copiar-nomes:not(:disabled):hover { color: var(--text-pri); background: var(--bg-app); }
 .copiar-nomes.copiado,
 .copiar-nomes.copiado:hover { color: #22c55e; }
-[data-mode="cinza"] .copiar-nomes.copiado,
 [data-mode="branco"] .copiar-nomes.copiado { color: #15803d; }
 
 /* Gráfico Faturamento no período: linha na cor de destaque e ponto laranja no dia do mouse.
    Nos modos claros a linha escurece para não sumir no fundo branco (ex.: verde neon). */
 .fat-periodo { --fat-linha: var(--accent); --fat-ponto: #FB923C; }
-[data-mode="cinza"] .fat-periodo,
 [data-mode="branco"] .fat-periodo { --fat-linha: color-mix(in srgb, var(--accent) 70%, #000); --fat-ponto: #EA580C; }
 .fat-periodo-legenda { color: var(--text-sec); border: 1px solid var(--border-str); background: var(--bg-app); }
 
@@ -222,9 +214,7 @@ button.btn-primary:active { transform: translateY(0); }
    selo de pago na cor de destaque e de pendente em âmbar; nos modos claros, mais escuros */
 .selo-pago     { color: var(--accent); background: rgba(var(--accent-rgb), 0.12); }
 .selo-pendente { color: #f59e0b; background: rgba(245, 158, 11, 0.12); }
-[data-mode="cinza"] .selo-pago,
 [data-mode="branco"] .selo-pago { color: color-mix(in srgb, var(--accent) 55%, #000); background: rgba(var(--accent-rgb), 0.16); }
-[data-mode="cinza"] .selo-pendente,
 [data-mode="branco"] .selo-pendente { color: #b45309; background: rgba(245, 158, 11, 0.14); }
 .filtro-entradas { color: var(--text-sec); border: 1px solid var(--border-str); background: var(--bg-app); }
 .filtro-entradas:hover { color: var(--text-pri); }

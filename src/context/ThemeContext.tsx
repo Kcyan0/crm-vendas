@@ -36,12 +36,14 @@ export const MODES: Record<ModeId, {
         textPri: "#FFFFFF", textSec: "#888888", textMuted: "#555555",
         border: "rgba(255,255,255,0.07)", borderStr: "#2A2A2A", sidebarBorder: "#1E1E1E",
     },
+    // Cinza grafite, com texto claro (escolhido em 2026-11-29; antes era um cinza claro, #C8CDD6).
+    // É um modo escuro: as regras de modo claro do globals.css valem só para o Branco
     cinza: {
         label: "Cinza",
-        bgApp: "#C8CDD6", bgSidebar: "#BEC4CD", bgSurface: "#D4D9E2",
-        bgSurface2: "#C0C5CE", bgSurface3: "#B8BDC6",
-        textPri: "#111111", textSec: "#444444", textMuted: "#666666",
-        border: "rgba(0,0,0,0.15)", borderStr: "#A0A5AE", sidebarBorder: "#A8ADB6",
+        bgApp: "#3F444C", bgSidebar: "#353940", bgSurface: "#4B515A",
+        bgSurface2: "#525861", bgSurface3: "#5A616B",
+        textPri: "#F3F4F6", textSec: "#C3C8CF", textMuted: "#9AA1AA",
+        border: "rgba(255,255,255,0.10)", borderStr: "#5F6670", sidebarBorder: "#2E3238",
     },
     branco: {
         label: "Branco",
@@ -55,9 +57,9 @@ export const MODES: Record<ModeId, {
 const LS_THEME = "feracrm_theme";
 const LS_MODE  = "feracrm_mode";
 
-// Accent "branco" em modo claro → vira escuro automaticamente
+// Accent "branco" no modo claro (Branco) → vira escuro automaticamente
 function resolveAccent(t: ThemeId, m: ModeId) {
-    if (m !== "preto" && t === "branco") {
+    if (m === "branco" && t === "branco") {
         return { accent: "#1A1A1A", accentHover: "#333333", accentRgb: "26,26,26", accentText: "#FFFFFF", logoBg: "#1A1A1A" };
     }
     return THEMES[t];

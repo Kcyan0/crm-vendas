@@ -270,7 +270,7 @@ export default function Sidebar({ isOpen, setIsOpen }: { isOpen?: boolean, setIs
                                         })}
                                     </div>
                                     <p className="text-[10px] mt-1.5" style={{ color: 'var(--text-muted)' }}>
-                                        {THEMES[theme].label}{mode !== 'preto' && theme === 'branco' ? ' → Escuro' : ''}
+                                        {THEMES[theme].label}{mode === 'branco' && theme === 'branco' ? ' → Escuro' : ''}
                                     </p>
                                 </div>
                             </div>

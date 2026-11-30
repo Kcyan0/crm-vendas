@@ -40,13 +40,13 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
               };
               var modes = {
                 preto:  ['#111111','#0A0A0A','#1A1A1A','#222222','#2A2A2A','#FFFFFF','#888888','#555555','rgba(255,255,255,0.07)','#2A2A2A','#1E1E1E'],
-                cinza:  ['#C8CDD6','#BEC4CD','#D4D9E2','#C0C5CE','#B8BDC6','#111111','#444444','#666666','rgba(0,0,0,0.15)','#A0A5AE','#A8ADB6'],
+                cinza:  ['#3F444C','#353940','#4B515A','#525861','#5A616B','#F3F4F6','#C3C8CF','#9AA1AA','rgba(255,255,255,0.10)','#5F6670','#2E3238'],
                 branco: ['#FFFFFF','#FAFAFA','#F4F5F7','#EEEEF2','#E5E5EA','#0A0A0A','#555555','#888888','rgba(0,0,0,0.10)','#E0E0E0','#E8E8E8'],
               };
               var r = document.documentElement;
               // Accent
               var th = themes[t] || themes['verde'];
-              if (m !== 'preto' && t === 'branco') th = ['#1A1A1A','#333333','26,26,26','#FFFFFF','#1A1A1A'];
+              if (m === 'branco' && t === 'branco') th = ['#1A1A1A','#333333','26,26,26','#FFFFFF','#1A1A1A'];
               r.setAttribute('data-theme', t);
               r.style.setProperty('--accent',       th[0]);
               r.style.setProperty('--accent-hover', th[1]);
