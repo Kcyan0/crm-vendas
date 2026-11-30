@@ -3,6 +3,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Search, X } from 'lucide-react';
 import type { Entrada } from '@/lib/vendasFaturamento';
+import { todayBrasilia } from '@/lib/brasilia';
 
 /** Pedaço do período escolhido no gráfico: um dia, ou uma semana quando o período é longo */
 export type RecorteEntradas = { inicio: string; fim: string };
@@ -156,7 +157,6 @@ export function ListaEntradas({ tipo, projectId, startDate, endDate, recorteInic
             return [
                 l.forma,
                 l.parcelas > 1 && l.parcela ? `parcela ${l.parcela}/${l.parcelas}` : null,
-                l.diaVenda ? `venda ${diaMes(l.diaVenda, l.diaVenda.slice(0, 4) !== l.dia.slice(0, 4))}` : null,
                 // Taxa do gateway: mostra quanto era antes dela
                 l.bruto != null && Math.abs(l.bruto - l.valor) >= 0.01 ? `bruto ${formatBRL(l.bruto)}` : null,
             ].filter(Boolean).join(' · ');
@@ -170,6 +170,21 @@ export function ListaEntradas({ tipo, projectId, startDate, endDate, recorteInic
                 ? (l.recebimento ? `previsão ${diaMes(l.recebimento, l.recebimento.slice(0, 4) !== l.dia.slice(0, 4))}` : 'sem previsão')
                 : null,
         ].filter(Boolean).join(' · ');
+    };
+
+    // Caixa: venda num dia e dinheiro em outro fica explícito embaixo da linha (pedido em 2026-11-29).
+    // Ex.: vendeu em 01/10, pagou em 17/11 → entra no caixa de 17/11, não no de outubro
+    const hoje = todayBrasilia();
+    const vendaEmOutroDia = (l: Entrada) => {
+        if (tipo !== 'caixa' || !l.diaVenda) return null;
+        const comAno = l.diaVenda.slice(0, 4) !== l.dia.slice(0, 4);
+        const venda = diaMes(l.diaVenda, comAno);
+        const dia = diaMes(l.dia, comAno);
+        const futuro = l.dia > hoje; // parcela de cartão que ainda vai cair, num período que passa de hoje
+        const pagamento = l.parcelas > 1 && l.parcela
+            ? `parcela ${l.parcela}/${l.parcelas} ${futuro ? 'cai em' : 'paga em'}`
+            : (futuro ? 'cai em' : 'pago em');
+        return { venda, pagamento, dia, verbo: futuro ? 'entra' : 'entrou' };
     };
 
     return createPortal(
@@ -278,19 +293,31 @@ export function ListaEntradas({ tipo, projectId, startDate, endDate, recorteInic
                                                 <p className="text-[13px] font-black tabular-nums shrink-0">{formatBRL(c.total)}</p>
                                             </div>
                                             <ul className="mt-2 pt-2 border-t space-y-1" style={{ borderColor: 'var(--border)' }}>
-                                                {c.linhas.map(l => (
-                                                    <li key={`${l.id_venda}-${l.parcela ?? 0}`} className="flex items-center justify-between gap-2 text-[11px]">
-                                                        <span className="flex items-center gap-1.5 min-w-0 text-sec">
-                                                            <span className="truncate">{detalhe(l)}</span>
-                                                            {tipo === 'faturamento' && (
-                                                                <span className={`${l.status === 'pago' ? 'selo-pago' : 'selo-pendente'} shrink-0 rounded-full px-1.5 py-px text-[10px] font-bold`}>
-                                                                    {l.status === 'pago' ? 'Pago' : 'Pendente'}
+                                                {c.linhas.map(l => {
+                                                    const outroDia = vendaEmOutroDia(l);
+                                                    return (
+                                                        <li key={`${l.id_venda}-${l.parcela ?? 0}`} className="text-[11px]">
+                                                            <div className="flex items-center justify-between gap-2">
+                                                                <span className="flex items-center gap-1.5 min-w-0 text-sec">
+                                                                    <span className="truncate">{detalhe(l)}</span>
+                                                                    {tipo === 'faturamento' && (
+                                                                        <span className={`${l.status === 'pago' ? 'selo-pago' : 'selo-pendente'} shrink-0 rounded-full px-1.5 py-px text-[10px] font-bold`}>
+                                                                            {l.status === 'pago' ? 'Pago' : 'Pendente'}
+                                                                        </span>
+                                                                    )}
                                                                 </span>
+                                                                <span className="tabular-nums font-semibold shrink-0">{formatBRL(l.valor)}</span>
+                                                            </div>
+                                                            {outroDia && (
+                                                                <p className="text-[10px] text-sec mt-0.5">
+                                                                    Venda em <span className="font-bold text-pri">{outroDia.venda}</span>
+                                                                    {' · '}{outroDia.pagamento} <span className="font-bold text-pri">{outroDia.dia}</span>
+                                                                    {' → '}{outroDia.verbo} no caixa de <span className="font-bold text-pri">{outroDia.dia}</span>
+                                                                </p>
                                                             )}
-                                                        </span>
-                                                        <span className="tabular-nums font-semibold shrink-0">{formatBRL(l.valor)}</span>
-                                                    </li>
-                                                ))}
+                                                        </li>
+                                                    );
+                                                })}
                                             </ul>
                                         </div>
                                     </li>
