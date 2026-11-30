@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef, useCallback } from "react";
 import { todayBrasilia } from "@/lib/brasilia";
+import { coresDasPessoas } from "@/lib/coresPessoas";
 import { useAoVivo } from "@/lib/useAoVivo";
 import { Settings } from "lucide-react";
 import { DashboardGrid } from "./DashboardGrid";
@@ -106,12 +107,13 @@ function MetasPanel({ projectId, mes, ano, receitaBruta, caixaLiquido, sdrs, clo
     const pctFat = metaProjeto.meta_faturamento > 0 ? parseFloat(((receitaBruta / metaProjeto.meta_faturamento) * 100).toFixed(1)) : 0;
     const pctCaixa = metaProjeto.meta_caixa > 0 ? parseFloat(((caixaLiquido / metaProjeto.meta_caixa) * 100).toFixed(1)) : 0;
 
-    const ProgressBar = ({ label, current, goal, pct, color, slim }: { label: string; current: number; goal: number; pct: number; color: string; slim?: boolean }) => {
+    // corTexto: cor da porcentagem quando a da barra não dá leitura em todos os modos (cores das pessoas)
+    const ProgressBar = ({ label, current, goal, pct, color, corTexto, slim }: { label: string; current: number; goal: number; pct: number; color: string; corTexto?: string; slim?: boolean }) => {
         const over = pct > 100;
         const overExtra = over ? parseFloat((pct - 100).toFixed(1)) : 0;
         const displayLabel = over ? `100% +${overExtra}%` : `${pct}%`;
         const bonusColor = '#FFD700'; // Dourado pra representar o excedente na barra
-        const displayColor = over ? bonusColor : color;
+        const displayColor = over ? bonusColor : (corTexto ?? color);
 
         // Se over, a "meta"(100) comprimiu pra dar espaço pro extra na mesma escala, ou seja: (100 / pct)%
         const widthBase = over ? (100 / pct) * 100 : pct;
@@ -148,6 +150,11 @@ function MetasPanel({ projectId, mes, ano, receitaBruta, caixaLiquido, sdrs, clo
         </div>
         );
     };
+
+    // Uma cor por pessoa, fixa e diferente das outras (SDRs e closers juntos), pela ordem do id
+    const corDaPessoa = coresDasPessoas(metasIndividuais);
+    // Porcentagem na cor da pessoa puxada para a cor do texto: tons claros também dão leitura no Branco
+    const textoNaCor = (cor: string) => `color-mix(in srgb, ${cor} 70%, var(--text-pri))`;
 
     // Build a performanceMap from the perf data by user id
     const perfMap: Record<number, { fat: number; caixa: number }> = {};
@@ -191,20 +198,14 @@ function MetasPanel({ projectId, mes, ano, receitaBruta, caixaLiquido, sdrs, clo
                     {(['SDR', 'CLOSER'] as const).map(tipo => {
                         const groupMetas = metasIndividuais.filter(m => m.tipo === tipo);
                         if (groupMetas.length === 0) return null;
-                        const colors = tipo === 'SDR'
-                            ? ['var(--accent)','#A3E635','#84CC16','#65A30D','#4D7C0F']
-                            : ['#22D3EE','#38BDF8','#60A5FA','#818CF8','#A78BFA'];
-                        // Se a cor for uma CSS variable (var(...)), usa rgba com opacity correta
-                        // Caso contrário, concatena 'BB' para 73% de opacidade em hex
-                        const getCaixaColor = (c: string) =>
-                            c.startsWith('var(') ? `rgba(var(--accent-rgb), 0.73)` : `${c}BB`;
                         return (
                             <div key={tipo}>
                                 <p className="text-[10px] uppercase font-bold tracking-wider mb-3" style={{ color: TEXT_SEC }}>
                                     {tipo === 'SDR' ? 'SDRs — Metas Individuais' : 'Closers — Metas Individuais'}
                                 </p>
                                 <div className="space-y-3">
-                                    {groupMetas.map((user, i) => {
+                                    {groupMetas.map(user => {
+                                        const cor = corDaPessoa.get(user.id_usuario) ?? '#94A3B8';
                                         const perf = perfMap[user.id_usuario] || { fat: 0, caixa: 0 };
                                         const uPctFat = user.meta_faturamento > 0 ? parseFloat(((perf.fat / user.meta_faturamento) * 100).toFixed(1)) : 0;
                                         const uPctCaixa = user.meta_caixa > 0 ? parseFloat(((perf.caixa / user.meta_caixa) * 100).toFixed(1)) : 0;
@@ -212,18 +213,18 @@ function MetasPanel({ projectId, mes, ano, receitaBruta, caixaLiquido, sdrs, clo
                                             <div key={user.id_usuario} className="p-3 bg-app rounded-xl border border-white/5">
                                                 <div className="flex items-center gap-2 mb-2">
                                                     <div className="w-4 h-4 rounded-full flex items-center justify-center text-[8px] font-black text-black shrink-0"
-                                                        style={{ background: colors[i % colors.length] }}>
+                                                        style={{ background: cor }}>
                                                         {user.nome.charAt(0).toUpperCase()}
                                                     </div>
                                                     <span className="text-xs font-semibold text-white truncate">{user.nome}</span>
                                                 </div>
                                                 <div className="space-y-1.5">
                                                     <div className="flex items-center gap-3">
-                                                        <ProgressBar label="Fat." current={perf.fat} goal={user.meta_faturamento} pct={uPctFat} color={colors[i % colors.length]} slim />
+                                                        <ProgressBar label="Fat." current={perf.fat} goal={user.meta_faturamento} pct={uPctFat} color={cor} corTexto={textoNaCor(cor)} slim />
                                                         <span className="text-[9px] text-muted whitespace-nowrap">{formatBRL(perf.fat)} / {formatBRL(user.meta_faturamento)}</span>
                                                     </div>
                                                     <div className="flex items-center gap-3">
-                                                        <ProgressBar label="Caixa" current={perf.caixa} goal={user.meta_caixa} pct={uPctCaixa} color={getCaixaColor(colors[i % colors.length])} slim />
+                                                        <ProgressBar label="Caixa" current={perf.caixa} goal={user.meta_caixa} pct={uPctCaixa} color={`${cor}BB`} corTexto={textoNaCor(cor)} slim />
                                                         <span className="text-[9px] text-muted whitespace-nowrap">{formatBRL(perf.caixa)} / {formatBRL(user.meta_caixa)}</span>
                                                     </div>
                                                 </div>
