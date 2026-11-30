@@ -165,6 +165,10 @@ export function ListaEntradas({ tipo, projectId, startDate, endDate, recorteInic
             l.forma,
             l.parcelas > 1 ? `${l.parcelas}x` : null,
             l.status === 'pago' && l.recebimento && l.recebimento !== l.dia ? `recebido ${diaMes(l.recebimento)}` : null,
+            // Pendente: a data de "Previsão de recebimento" do formulário da venda (pedido em 2026-11-29)
+            l.status === 'pendente'
+                ? (l.recebimento ? `previsão ${diaMes(l.recebimento, l.recebimento.slice(0, 4) !== l.dia.slice(0, 4))}` : 'sem previsão')
+                : null,
         ].filter(Boolean).join(' · ');
     };
 
