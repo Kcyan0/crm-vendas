@@ -12,6 +12,7 @@ import { createClient as createBrowserClient } from '@/lib/supabase/browser';
 import { followSituacao, diasDeAtraso } from '@/lib/followUp';
 import { lerCacheLeads, salvarCacheLeads } from '@/lib/leadsCache';
 import { useAoVivo } from '@/lib/useAoVivo';
+import { temFuncao } from '@/lib/funcoes';
 
 // O Quadro abre nos últimos 7 dias (hoje e os 6 anteriores), sem data final para as calls marcadas
 // para os próximos dias continuarem aparecendo (pedido em 2026-11-27: abrir com o banco inteiro pesava)
@@ -1433,7 +1434,7 @@ export default function KanbanBoard() {
                         <div className="relative">
                           <select id="filtro_sdr" className={seletor} style={{ color: 'var(--text-pri)' }} value={filterSdr} onChange={e => setFilterSdr(e.target.value)}>
                             <option value="">Todos SDRs</option>
-                            {users.filter((u: any) => u.tipo === 'SDR' || u.tipo === 'ADM').map((u: any) => (
+                            {users.filter((u: any) => temFuncao(u, 'SDR')).map((u: any) => (
                               <option key={u.id_usuario} value={u.id_usuario}>{u.nome}</option>
                             ))}
                           </select>
@@ -1446,7 +1447,7 @@ export default function KanbanBoard() {
                         <div className="relative">
                           <select id="filtro_closer" className={seletor} style={{ color: 'var(--text-pri)' }} value={filterCloser} onChange={e => setFilterCloser(e.target.value)}>
                             <option value="">Todos Closers</option>
-                            {users.filter((u: any) => u.tipo === 'CLOSER' || u.tipo === 'ADM').map((u: any) => (
+                            {users.filter((u: any) => temFuncao(u, 'CLOSER')).map((u: any) => (
                               <option key={u.id_usuario} value={u.id_usuario}>{u.nome}</option>
                             ))}
                           </select>
@@ -1873,7 +1874,7 @@ export default function KanbanBoard() {
                     onChange={(e) => setFormData({ ...formData, id_sdr_responsavel: e.target.value })}
                   >
                     <option value="">Sem SDR</option>
-                    {users.filter(u => u.tipo === 'SDR' || u.tipo === 'ADM').map(u => (
+                    {users.filter(u => temFuncao(u, 'SDR')).map(u => (
                       <option key={u.id_usuario} value={u.id_usuario}>{u.nome}</option>
                     ))}
                   </select>
@@ -1886,7 +1887,7 @@ export default function KanbanBoard() {
                     onChange={(e) => setFormData({ ...formData, id_closer_responsavel: e.target.value })}
                   >
                     <option value="">Sem Closer</option>
-                    {users.filter(u => u.tipo === 'CLOSER' || u.tipo === 'ADM').map(u => (
+                    {users.filter(u => temFuncao(u, 'CLOSER')).map(u => (
                       <option key={u.id_usuario} value={u.id_usuario}>{u.nome}</option>
                     ))}
                   </select>
@@ -2838,12 +2839,12 @@ export default function KanbanBoard() {
         const f = expFiltros;
         const alterar = (parcial: Partial<FiltrosExport>) => setExpFiltros(prev => ({ ...prev, ...parcial }));
         const alternar = <T,>(lista: T[], valor: T) => lista.includes(valor) ? lista.filter(v => v !== valor) : [...lista, valor];
-        // Pelo tipo e por quem aparece nos leads do período (há admin como closer)
+        // Pela função e por quem aparece nos leads do período (há admin como closer)
         const sdrsNosLeads = new Set((expBase || []).map(l => l.id_sdr_responsavel));
         const closersNosLeads = new Set((expBase || []).map(l => l.id_closer_responsavel));
-        const usuarios = users as { id_usuario: number; nome: string; tipo: string }[];
-        const sdrs = usuarios.filter(u => u.tipo === 'SDR' || sdrsNosLeads.has(u.id_usuario));
-        const closers = usuarios.filter(u => u.tipo === 'CLOSER' || closersNosLeads.has(u.id_usuario));
+        const usuarios = users as { id_usuario: number; nome: string; tipo: string; funcoes?: string[] }[];
+        const sdrs = usuarios.filter(u => temFuncao(u, 'SDR') || sdrsNosLeads.has(u.id_usuario));
+        const closers = usuarios.filter(u => temFuncao(u, 'CLOSER') || closersNosLeads.has(u.id_usuario));
         const formas = Array.from(new Set((expBase || []).flatMap(l => l.formas_pagamento || []))).sort();
         const total = expSelecionados.length;
         const podeBaixar = !!expBase && total > 0 && f.colunas.length > 0 && !expBaixando;

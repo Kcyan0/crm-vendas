@@ -3,6 +3,7 @@ import { usuarioLogado } from '@/lib/supabase/server';
 import supabase from '@/lib/db';
 import { fetchAll } from '@/lib/fetchAll';
 import { todayBrasilia, addDaysToDate, startOfDayBrasiliaISO } from '@/lib/brasilia';
+import { funcoesDe, tipoPrincipal, type Funcao } from '@/lib/funcoes';
 
 type Destaque = {
     valor: number;
@@ -36,7 +37,8 @@ export async function GET(request: Request) {
         const [usuarios, leads, vendas, follows] = await Promise.all([
             // Nome e cargo por id_usuario (nunca por nome: há pessoas com nomes iguais)
             fetchAll(
-                supabase.from('usuarios').select('id_usuario, nome, tipo').order('id_usuario', { ascending: true })
+                // Todas as colunas: funcoes só existe depois da migração (db/add_funcoes_usuarios.sql)
+                supabase.from('usuarios').select('*').order('id_usuario', { ascending: true })
             ),
             // Inclui leads off_metricas: nos destaques contam todas as vendas e follows (pedido em 28/10/2026),
             // diferente do ranking do time na dashboard, que deixa os OFF de fora
@@ -69,8 +71,8 @@ export async function GET(request: Request) {
             ),
         ]);
 
-        const usersMap: Record<number, { nome: string; tipo: string | null }> = {};
-        for (const u of usuarios) usersMap[u.id_usuario] = { nome: u.nome, tipo: u.tipo ?? null };
+        const usersMap: Record<number, { nome: string; funcoes: Funcao[] }> = {};
+        for (const u of usuarios) usersMap[u.id_usuario] = { nome: u.nome, funcoes: funcoesDe(u) };
 
         const leadMap: Record<number, { closer: number | null; status: string }> = {};
         for (const l of leads) leadMap[l.id_lead] = { closer: l.id_closer_responsavel ?? null, status: l.status_atual };
@@ -102,8 +104,10 @@ export async function GET(request: Request) {
             followsPorUsuario[f.id_usuario] = (followsPorUsuario[f.id_usuario] || 0) + 1;
         }
 
-        // Em caso de empate, todos com o maior número aparecem
-        const destaque = (porUsuario: Record<number, number>): Destaque => {
+        // Em caso de empate, todos com o maior número aparecem.
+        // O selo mostra a função daquele destaque quando a pessoa a tem (Closer nas vendas, SDR nos follows);
+        // senão, a principal (ex.: Admin + Closer que vendeu aparece como Closer)
+        const destaque = (porUsuario: Record<number, number>, funcaoDoDestaque: Funcao): Destaque => {
             const valores = Object.values(porUsuario);
             const maior = valores.length > 0 ? Math.max(...valores) : 0;
             if (maior <= 0) return null;
@@ -112,7 +116,11 @@ export async function GET(request: Request) {
                 .map(([id]) => ({
                     id_usuario: Number(id),
                     nome: usersMap[Number(id)]?.nome || 'Desconhecido',
-                    cargo: usersMap[Number(id)]?.tipo ?? null,
+                    cargo: (() => {
+                        const funcoes = usersMap[Number(id)]?.funcoes || [];
+                        if (funcoes.length === 0) return null;
+                        return funcoes.includes(funcaoDoDestaque) ? funcaoDoDestaque : tipoPrincipal(funcoes);
+                    })(),
                 }))
                 .sort((a, b) => a.nome.localeCompare(b.nome));
             return { valor: maior, pessoas };
@@ -120,9 +128,9 @@ export async function GET(request: Request) {
 
         return NextResponse.json({
             periodo: { inicio: startDate, fim: endDate },
-            maisVendeu: destaque(vendasPorUsuario),
-            maisFollow: destaque(followsPorUsuario),
-            maisResultado: destaque(faturamentoPorUsuario),
+            maisVendeu: destaque(vendasPorUsuario, 'CLOSER'),
+            maisFollow: destaque(followsPorUsuario, 'SDR'),
+            maisResultado: destaque(faturamentoPorUsuario, 'CLOSER'),
         });
     } catch (error: any) {
         return NextResponse.json({ error: error.message }, { status: 500 });

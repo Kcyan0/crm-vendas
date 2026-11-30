@@ -8,7 +8,9 @@ import { ProductsSection } from "./ProductsSection";
 import { PaymentsSection } from "./PaymentsSection";
 
 type TeamMeta = { meta_faturamento: number; meta_caixa: number; };
+// tipo = função da meta (SDR ou CLOSER): quem tem as duas funções tem uma meta em cada (2026-11-29)
 type UserMeta = { id_usuario: number; nome: string; tipo: string; meta_faturamento: number; meta_caixa: number; };
+const chaveMeta = (u: { id_usuario: number; tipo: string }) => `${u.id_usuario}|${u.tipo}`;
 
 type Aba = 'geral' | 'pagamentos' | 'time' | 'produtos';
 
@@ -112,8 +114,10 @@ function GeneralSettings() {
 
     // ── Individual Metas per user ──────────────────────────
     const [userMetas, setUserMetas] = useState<UserMeta[]>([]);
-    const [userMetasSaving, setUserMetasSaving] = useState<Record<number, boolean>>({});
-    const [userMetasSaved, setUserMetasSaved] = useState<Record<number, boolean>>({});
+    // Por pessoa e função (chaveMeta)
+    const [userMetasSaving, setUserMetasSaving] = useState<Record<string, boolean>>({});
+    const [userMetasSaved, setUserMetasSaved] = useState<Record<string, boolean>>({});
+    const [userMetasErro, setUserMetasErro] = useState<Record<string, string>>({});
 
     const fetchUserMetas = async (mes = metaMes, ano = metaAno) => {
         if (!selectedProject?.id_projeto) return;
@@ -129,22 +133,32 @@ function GeneralSettings() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [selectedProject, metaMes, metaAno]);
 
-    const handleUserMetaChange = (userId: number, field: 'meta_faturamento' | 'meta_caixa', value: string) => {
-        setUserMetas(prev => prev.map(u => u.id_usuario === userId ? { ...u, [field]: parseFloat(value) || 0 } : u));
+    const handleUserMetaChange = (chave: string, field: 'meta_faturamento' | 'meta_caixa', value: string) => {
+        setUserMetas(prev => prev.map(u => chaveMeta(u) === chave ? { ...u, [field]: parseFloat(value) || 0 } : u));
     };
 
     const handleSaveUserMeta = async (user: UserMeta) => {
-        setUserMetasSaving(prev => ({ ...prev, [user.id_usuario]: true }));
+        const chave = chaveMeta(user);
+        setUserMetasSaving(prev => ({ ...prev, [chave]: true }));
+        setUserMetasErro(prev => ({ ...prev, [chave]: '' }));
         try {
-            await fetch('/api/metas', {
+            const res = await fetch('/api/metas', {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ id_usuario: user.id_usuario, mes: metaMes, ano: metaAno, meta_faturamento: user.meta_faturamento, meta_caixa: user.meta_caixa, meta_vendas: 0 })
+                body: JSON.stringify({ id_usuario: user.id_usuario, funcao: user.tipo, mes: metaMes, ano: metaAno, meta_faturamento: user.meta_faturamento, meta_caixa: user.meta_caixa, meta_vendas: 0 })
             });
-            setUserMetasSaved(prev => ({ ...prev, [user.id_usuario]: true }));
-            setTimeout(() => setUserMetasSaved(prev => ({ ...prev, [user.id_usuario]: false })), 2000);
-        } catch (e) { console.error('Error saving user meta', e); }
-        finally { setUserMetasSaving(prev => ({ ...prev, [user.id_usuario]: false })); }
+            if (!res.ok) {
+                const erro = await res.json().catch(() => ({}));
+                setUserMetasErro(prev => ({ ...prev, [chave]: erro.error || 'Não foi possível salvar a meta.' }));
+                return;
+            }
+            setUserMetasSaved(prev => ({ ...prev, [chave]: true }));
+            setTimeout(() => setUserMetasSaved(prev => ({ ...prev, [chave]: false })), 2000);
+        } catch (e) {
+            console.error('Error saving user meta', e);
+            setUserMetasErro(prev => ({ ...prev, [chave]: 'Sem conexão. Tente de novo.' }));
+        }
+        finally { setUserMetasSaving(prev => ({ ...prev, [chave]: false })); }
     };
 
     const MONTHS = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
@@ -246,8 +260,8 @@ function GeneralSettings() {
                                 <div key={tipo}>
                                     <h4 className="text-xs font-bold uppercase tracking-wider mb-3" style={{ color: '#888' }}>{tipo === 'SDR' ? 'SDRs' : 'Closers'}</h4>
                                     <div className="space-y-3">
-                                        {group.map(user => (
-                                            <div key={user.id_usuario} className="p-4 bg-app border border-str rounded-xl">
+                                        {group.map(user => { const chave = chaveMeta(user); return (
+                                            <div key={chave} className="p-4 bg-app border border-str rounded-xl">
                                                 <div className="flex items-center gap-2 mb-3">
                                                     <div className="w-6 h-6 rounded-full flex items-center justify-center font-bold text-[10px] text-black" style={{ background: dotColor }}>
                                                         {user.nome.charAt(0).toUpperCase()}
@@ -258,25 +272,26 @@ function GeneralSettings() {
                                                     <div>
                                                         <label className="block text-[10px] uppercase font-bold text-sec mb-1">Meta Faturamento</label>
                                                         <input type="number" step="500" value={user.meta_faturamento}
-                                                            onChange={e => handleUserMetaChange(user.id_usuario, 'meta_faturamento', e.target.value)}
+                                                            onChange={e => handleUserMetaChange(chave, 'meta_faturamento', e.target.value)}
                                                             className="w-full bg-surface border border-str text-white text-sm rounded-lg px-3 py-2 focus:outline-none focus:ring-1 focus:ring-accent"
                                                             placeholder="Ex: 20000" />
                                                     </div>
                                                     <div>
                                                         <label className="block text-[10px] uppercase font-bold text-sec mb-1">Meta Caixa</label>
                                                         <input type="number" step="500" value={user.meta_caixa}
-                                                            onChange={e => handleUserMetaChange(user.id_usuario, 'meta_caixa', e.target.value)}
+                                                            onChange={e => handleUserMetaChange(chave, 'meta_caixa', e.target.value)}
                                                             className="w-full bg-surface border border-str text-white text-sm rounded-lg px-3 py-2 focus:outline-none focus:ring-1 focus:ring-accent"
                                                             placeholder="Ex: 16000" />
                                                     </div>
                                                 </div>
-                                                <div className="flex justify-end">
-                                                    <button onClick={() => handleSaveUserMeta(user)} disabled={userMetasSaving[user.id_usuario]} className="btn-primary text-xs py-1.5 px-4">
-                                                        {userMetasSaved[user.id_usuario] ? '✓ Salvo!' : userMetasSaving[user.id_usuario] ? 'Salvando…' : 'Salvar'}
+                                                <div className="flex items-center justify-end gap-3">
+                                                    {userMetasErro[chave] && <p className="text-[11px] text-right" style={{ color: '#f87171' }}>{userMetasErro[chave]}</p>}
+                                                    <button onClick={() => handleSaveUserMeta(user)} disabled={userMetasSaving[chave]} className="btn-primary text-xs py-1.5 px-4 shrink-0">
+                                                        {userMetasSaved[chave] ? '✓ Salvo!' : userMetasSaving[chave] ? 'Salvando…' : 'Salvar'}
                                                     </button>
                                                 </div>
                                             </div>
-                                        ))}
+                                        ); })}
                                     </div>
                                 </div>
                             );

@@ -73,6 +73,7 @@ const LIME = 'var(--accent)';
 const TEXT_SEC = 'var(--text-sec)';
 
 // ─── MetasPanel component ────────────────────────────────────────────────────
+// tipo = função da meta (SDR ou CLOSER): quem tem as duas aparece uma vez em cada coluna
 type MetaUser = { id_usuario: number; nome: string; tipo: string; meta_faturamento: number; meta_caixa: number; };
 
 function MetasPanel({ projectId, mes, ano, receitaBruta, caixaLiquido, sdrs, closers, formatBRL, versao = 0 }: {
@@ -156,11 +157,12 @@ function MetasPanel({ projectId, mes, ano, receitaBruta, caixaLiquido, sdrs, clo
     // Porcentagem na cor da pessoa puxada para a cor do texto: tons claros também dão leitura no Branco
     const textoNaCor = (cor: string) => `color-mix(in srgb, ${cor} 70%, var(--text-pri))`;
 
-    // Build a performanceMap from the perf data by user id
-    const perfMap: Record<number, { fat: number; caixa: number }> = {};
-    [...sdrs, ...closers].forEach((u: any) => {
-        if (u.id) perfMap[u.id] = { fat: u.vgv || 0, caixa: u.caixa || 0 };
-    });
+    // Números por função e id: quem é SDR e Closer aparece nas duas colunas, cada uma com os números
+    // daquela função (antes os do closer passavam por cima dos do SDR)
+    const perfPorFuncao: Record<'SDR' | 'CLOSER', Record<number, { fat: number; caixa: number }>> = { SDR: {}, CLOSER: {} };
+    type NumerosDaPessoa = { id?: number; vgv?: number; caixa?: number };
+    sdrs.forEach((u: NumerosDaPessoa) => { if (u.id) perfPorFuncao.SDR[u.id] = { fat: u.vgv || 0, caixa: u.caixa || 0 }; });
+    closers.forEach((u: NumerosDaPessoa) => { if (u.id) perfPorFuncao.CLOSER[u.id] = { fat: u.vgv || 0, caixa: u.caixa || 0 }; });
 
     return (
         <div className="glass-panel p-4 sm:p-5 mb-6 border border-white/5 bg-[#151515] rounded-2xl">
@@ -206,7 +208,7 @@ function MetasPanel({ projectId, mes, ano, receitaBruta, caixaLiquido, sdrs, clo
                                 <div className="space-y-3">
                                     {groupMetas.map(user => {
                                         const cor = corDaPessoa.get(user.id_usuario) ?? '#94A3B8';
-                                        const perf = perfMap[user.id_usuario] || { fat: 0, caixa: 0 };
+                                        const perf = perfPorFuncao[tipo][user.id_usuario] || { fat: 0, caixa: 0 };
                                         const uPctFat = user.meta_faturamento > 0 ? parseFloat(((perf.fat / user.meta_faturamento) * 100).toFixed(1)) : 0;
                                         const uPctCaixa = user.meta_caixa > 0 ? parseFloat(((perf.caixa / user.meta_caixa) * 100).toFixed(1)) : 0;
                                         return (

@@ -63,11 +63,11 @@ export async function GET(request: Request) {
             // em duas consultas (com e sem data de recebimento). As mesmas da lista de entradas do caixa.
             fetchAll(caixaComDataQuery),
             fetchAll(caixaSemDataQuery),
-            // ─── Usuários: nomes e % de comissão
+            // ─── Usuários: nomes e % de comissão, de todos (a comissão vai pelo id de quem é dono do lead;
+            // filtrar pelo tipo deixava de fora quem é Expert + Closer, que tem tipo EXPERT)
             supabase
                 .from('usuarios')
-                .select('id_usuario, nome, percentual_comissao_closer, percentual_comissao_sdr')
-                .in('tipo', ['SDR', 'CLOSER', 'ADMIN']),
+                .select('id_usuario, nome, percentual_comissao_closer, percentual_comissao_sdr'),
             fetchAll(leadsDoPeriodoQuery.order('id_lead', { ascending: true })),
         ]);
         const vendasCaixa = [...(caixaWithDate || []), ...(caixaNoDate || [])];

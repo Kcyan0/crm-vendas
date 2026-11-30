@@ -10,7 +10,8 @@ type Projeto = {
 
 type UserType = {
     email: string;
-    tipo?: string | null;   // 'ADMIN' | 'EXPERT' | 'CLOSER' | 'SDR' | null
+    tipo?: string | null;   // função principal: 'ADMIN' | 'EXPERT' | 'CLOSER' | 'SDR' | null
+    funcoes?: Funcao[];     // todas as funções (a pessoa pode ter várias, ex.: Admin + Closer)
 } | null;
 
 type ProjectContextType = {
@@ -26,6 +27,7 @@ type ProjectContextType = {
 const ProjectContext = createContext<ProjectContextType | undefined>(undefined);
 
 import { createClient } from '@/lib/supabase/browser';
+import { ehGestao, funcoesDe, tipoPrincipal, type Funcao } from '@/lib/funcoes';
 
 export function ProjectProvider({ children }: { children: ReactNode }) {
     const [projetos, setProjetos] = useState<Projeto[]>([]);
@@ -42,17 +44,20 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
                 const { data: { session } } = await supabase.auth.getSession();
                 const authUser = session?.user;
                 if (authUser && authUser.email) {
-                    // Look up the user's role AND name in our usuarios table
+                    // Look up the user's role AND name in our usuarios table.
+                    // Todas as colunas: funcoes só existe depois da migração, e pedir uma coluna que não existe
+                    // voltaria vazio, o que abaixo vira "dono do sistema" (Admin) para todo mundo
                     const { data: dbUser } = await supabase
                         .from('usuarios')
-                        .select('tipo, nome')
+                        .select('*')
                         .ilike('email', authUser.email.trim())  // case-insensitive
                         .maybeSingle();
                     // If NOT in the team table → system owner → treat as ADMIN
-                    const tipo = dbUser ? (dbUser.tipo ?? null) : 'ADMIN';
+                    const funcoes: Funcao[] = dbUser ? funcoesDe(dbUser) : ['ADMIN'];
+                    const tipo = dbUser ? (funcoes.length ? tipoPrincipal(funcoes) : null) : 'ADMIN';
                     // Display name: from table if found, else email prefix
                     const nome = dbUser?.nome ?? authUser.email.split('@')[0];
-                    setUser({ email: authUser.email, tipo, nome } as any);
+                    setUser({ email: authUser.email, tipo, funcoes, nome } as any);
                 }
             };
 
@@ -99,8 +104,8 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
         window.location.reload();
     };
 
-    const ADMIN_ROLES = ['ADMIN', 'EXPERT'];
-    const isAdmin = !!(user && ADMIN_ROLES.includes(((user as any).tipo ?? '').toUpperCase()));
+    // Admin ou Expert entre as funções (pode vir junto de SDR/Closer)
+    const isAdmin = !!user && ehGestao(user);
     const userName: string = (user as any)?.nome ?? (user?.email?.split('@')[0] ?? 'Usuário');
 
     return (

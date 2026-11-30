@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import supabase from '@/lib/db';
+import { funcoesDe, lerFuncoes, tipoPrincipal } from '@/lib/funcoes';
 
 const DEFAULT_PASSWORD = '000000'; // Mínimo de 6 caracteres exigido pelo Supabase Auth
 
@@ -53,15 +54,17 @@ export async function GET(request: Request) {
         const { searchParams } = new URL(request.url);
         const projectId = searchParams.get('projectId');
 
-        let query = supabase
-            .from('usuarios')
-            .select('id_usuario, nome, email, tipo, ativo, salario_fixo_mensal, percentual_comissao_sdr, percentual_comissao_closer, id_projeto');
+        // Todas as colunas: funcoes só existe depois da migração (db/add_funcoes_usuarios.sql), e
+        // assim a lista não quebra antes dela. funcoes sai sempre preenchida (do tipo, sem a coluna).
+        let query = supabase.from('usuarios').select('*');
 
         if (projectId) query = query.eq('id_projeto', projectId);
 
         const { data, error } = await query;
         if (error) throw error;
-        return NextResponse.json(data);
+        // eslint-disable-next-line @typescript-eslint/no-unused-vars
+        const usuarios = (data || []).map(({ dashboard_prefs, ...u }) => ({ ...u, funcoes: funcoesDe(u) }));
+        return NextResponse.json(usuarios);
     } catch (error: any) {
         return NextResponse.json({ error: error.message }, { status: 500 });
     }
@@ -70,12 +73,15 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
     try {
         const body = await request.json();
-        const { nome, email, tipo, salario, pctSdr, pctCloser, id_projeto, senha } = body;
+        const { nome, email, salario, pctSdr, pctCloser, id_projeto, senha } = body;
         if (!id_projeto) return NextResponse.json({ error: 'Projeto é obrigatório' }, { status: 400 });
+        // Uma ou mais funções; o tipo guarda a principal (ver lib/funcoes)
+        const funcoes = lerFuncoes(body.funcoes ?? (body.tipo ? [body.tipo] : null));
+        if (!funcoes) return NextResponse.json({ error: 'Marque ao menos uma função' }, { status: 400 });
 
         const { data, error } = await supabase
             .from('usuarios')
-            .insert({ nome, email, tipo, ativo: true, salario_fixo_mensal: salario || 0, percentual_comissao_sdr: pctSdr || 0, percentual_comissao_closer: pctCloser || 0, id_projeto })
+            .insert({ nome, email, tipo: tipoPrincipal(funcoes), funcoes, ativo: true, salario_fixo_mensal: salario || 0, percentual_comissao_sdr: pctSdr || 0, percentual_comissao_closer: pctCloser || 0, id_projeto })
             .select('id_usuario')
             .single();
 
@@ -83,6 +89,11 @@ export async function POST(request: Request) {
             if (error.message?.includes('usuarios_tipo_check')) {
                 return NextResponse.json({
                     error: "O banco de dados do Supabase ainda não tem o cargo EXPERT liberado na tabela de usuários. É necessário executar o comando SQL de atualização no Supabase para permitir EXPERT."
+                }, { status: 400 });
+            }
+            if (error.message?.includes('funcoes')) {
+                return NextResponse.json({
+                    error: "O banco ainda não tem as funções múltiplas: falta rodar a parte 1 de db/add_funcoes_usuarios.sql no Supabase."
                 }, { status: 400 });
             }
             throw error;
@@ -100,9 +111,11 @@ export async function POST(request: Request) {
 export async function PUT(request: Request) {
     try {
         const body = await request.json();
-        const { id_usuario, nome, email, tipo, ativo, salario, pctSdr, pctCloser, id_projeto, senha } = body;
+        const { id_usuario, nome, email, ativo, salario, pctSdr, pctCloser, id_projeto, senha } = body;
         if (!id_usuario) return NextResponse.json({ error: 'ID é obrigatório' }, { status: 400 });
         if (!id_projeto) return NextResponse.json({ error: 'Projeto é obrigatório' }, { status: 400 });
+        const funcoes = lerFuncoes(body.funcoes ?? (body.tipo ? [body.tipo] : null));
+        if (!funcoes) return NextResponse.json({ error: 'Marque ao menos uma função' }, { status: 400 });
 
         // Buscar e-mail atual ANTES de atualizar, para sincronizar com auth se mudar
         const { data: currentUser } = await supabase
@@ -114,13 +127,18 @@ export async function PUT(request: Request) {
         const isAtivo = ativo === undefined || ativo === true || String(ativo) === '1';
         const { error } = await supabase
             .from('usuarios')
-            .update({ nome, email, tipo, ativo: isAtivo, salario_fixo_mensal: salario || 0, percentual_comissao_sdr: pctSdr || 0, percentual_comissao_closer: pctCloser || 0, id_projeto })
+            .update({ nome, email, tipo: tipoPrincipal(funcoes), funcoes, ativo: isAtivo, salario_fixo_mensal: salario || 0, percentual_comissao_sdr: pctSdr || 0, percentual_comissao_closer: pctCloser || 0, id_projeto })
             .eq('id_usuario', id_usuario);
 
         if (error) {
             if (error.message?.includes('usuarios_tipo_check')) {
                 return NextResponse.json({
                     error: "O banco de dados do Supabase ainda não tem o cargo EXPERT liberado na tabela de usuários. É necessário executar o comando SQL de atualização no Supabase para permitir EXPERT."
+                }, { status: 400 });
+            }
+            if (error.message?.includes('funcoes')) {
+                return NextResponse.json({
+                    error: "O banco ainda não tem as funções múltiplas: falta rodar a parte 1 de db/add_funcoes_usuarios.sql no Supabase."
                 }, { status: 400 });
             }
             throw error;

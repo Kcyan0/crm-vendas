@@ -3,13 +3,15 @@
 import { useState, useEffect } from "react";
 import { UserPlus, MoreVertical, CreditCard } from "lucide-react";
 import { useProject } from "@/context/ProjectContext";
+import { FUNCOES, NOME_FUNCAO, funcoesDe, type Funcao } from "@/lib/funcoes";
 
 type User = {
     id_usuario: number;
     nome: string;
     email: string;
     tipo: string;
-    ativo: number;
+    funcoes?: string[];
+    ativo: boolean;
     salario_fixo_mensal: number;
     percentual_comissao_sdr: number;
     percentual_comissao_closer: number;
@@ -19,9 +21,18 @@ export function TeamSection() {
     const [team, setTeam] = useState<User[]>([]);
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [editingUserId, setEditingUserId] = useState<number | null>(null);
+    // Funções: SDR e Closer (o trabalho) e Admin/Expert (o acesso); a pessoa pode ter várias, ao menos uma
     const [formData, setFormData] = useState({
-        nome: "", email: "", tipo: "SDR", salario: "0", pctSdr: "0", pctCloser: "0", ativo: true, senha: ""
+        nome: "", email: "", funcoes: ["SDR"] as Funcao[], salario: "0", pctSdr: "0", pctCloser: "0", ativo: true, senha: ""
     });
+    const [erroFuncoes, setErroFuncoes] = useState(false);
+    const alternarFuncao = (f: Funcao) => {
+        setErroFuncoes(false);
+        setFormData(prev => ({
+            ...prev,
+            funcoes: prev.funcoes.includes(f) ? prev.funcoes.filter(x => x !== f) : FUNCOES.filter(x => x === f || prev.funcoes.includes(x)),
+        }));
+    };
 
     const { selectedProject } = useProject();
 
@@ -40,7 +51,8 @@ export function TeamSection() {
 
     const handleOpenCreate = () => {
         setEditingUserId(null);
-        setFormData({ nome: "", email: "", tipo: "SDR", salario: "0", pctSdr: "0", pctCloser: "0", ativo: true, senha: "" });
+        setFormData({ nome: "", email: "", funcoes: ["SDR"], salario: "0", pctSdr: "0", pctCloser: "0", ativo: true, senha: "" });
+        setErroFuncoes(false);
         setIsModalOpen(true);
     };
 
@@ -49,26 +61,29 @@ export function TeamSection() {
         setFormData({
             nome: user.nome,
             email: user.email,
-            tipo: user.tipo,
+            funcoes: funcoesDe(user),
             salario: user.salario_fixo_mensal?.toString() || "0",
             pctSdr: user.percentual_comissao_sdr?.toString() || "0",
             pctCloser: user.percentual_comissao_closer?.toString() || "0",
-            ativo: user.ativo === 1,
+            // O banco guarda true/false; antes comparava com 1, o formulário abria desmarcado e salvar inativava a pessoa
+            ativo: !!user.ativo,
             senha: ""
         });
+        setErroFuncoes(false);
         setIsModalOpen(true);
     };
 
     const handleSaveUser = async (e: React.FormEvent) => {
         e.preventDefault();
         if (!selectedProject) return;
+        if (formData.funcoes.length === 0) { setErroFuncoes(true); return; }
         try {
             const method = editingUserId ? "PUT" : "POST";
             const body: any = {
                 id_usuario: editingUserId,
                 nome: formData.nome,
                 email: formData.email,
-                tipo: formData.tipo,
+                funcoes: formData.funcoes,
                 salario: parseFloat(formData.salario),
                 pctSdr: parseFloat(formData.pctSdr),
                 pctCloser: parseFloat(formData.pctCloser),
@@ -149,9 +164,13 @@ export function TeamSection() {
                                             <div>
                                                 <p className="font-semibold text-white">{member.nome}</p>
                                                 <p className="text-xs text-sec">{member.email}</p>
-                                                <span className="inline-block mt-1 px-2 py-0.5 rounded text-[10px] font-bold bg-orange-100 text-orange-600">
-                                                    {member.tipo}
-                                                </span>
+                                                <div className="flex flex-wrap gap-1 mt-1">
+                                                    {funcoesDe(member).map(f => (
+                                                        <span key={f} className="inline-block px-2 py-0.5 rounded text-[10px] font-bold bg-orange-100 text-orange-600">
+                                                            {f}
+                                                        </span>
+                                                    ))}
+                                                </div>
                                             </div>
                                         </div>
                                     </td>
@@ -235,15 +254,21 @@ export function TeamSection() {
                             </div>
 
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                <div>
-                                    <label className="block text-sm font-medium text-white mb-1">Cargo *</label>
-                                    <select className="w-full bg-surface border border-str" value={formData.tipo} onChange={(e) => setFormData({ ...formData, tipo: e.target.value })}>
-                                        <option value="SDR">SDR</option>
-                                        <option value="CLOSER">CLOSER</option>
-                                        <option value="EXPERT">EXPERT</option>
-                                        <option value="ADMIN">ADMIN</option>
-                                    </select>
-                                </div>
+                                <fieldset>
+                                    <legend className="block text-sm font-medium text-white mb-1">Cargo *</legend>
+                                    <div className="grid grid-cols-2 gap-x-3 gap-y-2 pt-1">
+                                        {FUNCOES.map(f => (
+                                            <label key={f} className="flex items-center gap-2 cursor-pointer text-white text-sm">
+                                                <input type="checkbox" className="w-4 h-4 rounded border-slate-300 focus:ring-orange-500"
+                                                    checked={formData.funcoes.includes(f)} onChange={() => alternarFuncao(f)} />
+                                                {NOME_FUNCAO[f]}
+                                            </label>
+                                        ))}
+                                    </div>
+                                    <p className="text-[11px] mt-1.5" style={{ color: erroFuncoes ? '#f87171' : 'var(--text-sec)' }}>
+                                        {erroFuncoes ? 'Marque ao menos uma função.' : 'Pode marcar mais de uma. Admin e Expert dão acesso a tudo do projeto.'}
+                                    </p>
+                                </fieldset>
                                 <div className="flex items-end pb-2">
                                     <label className="flex items-center gap-2 cursor-pointer text-white">
                                         <input type="checkbox" className="w-4 h-4 rounded border-slate-300 focus:ring-orange-500" checked={formData.ativo} onChange={(e) => setFormData({ ...formData, ativo: e.target.checked })} />

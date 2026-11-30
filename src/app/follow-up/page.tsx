@@ -6,6 +6,7 @@ import { BellRing, Phone, Instagram, Loader2, X, MessageSquare, AlertTriangle } 
 import { useProject } from "@/context/ProjectContext";
 import { todayBrasilia, addDaysToDate, toBrasiliaDate } from "@/lib/brasilia";
 import { followSituacao, followAtencao, FOLLOW_DEFAULT_DAYS, FOLLOWUPS_CHANGED_EVENT, ESQUECIDO_DIAS, FollowSituacao, FollowAtencao } from "@/lib/followUp";
+import { nomesDasFuncoes } from "@/lib/funcoes";
 
 type FollowLead = {
   id_lead: number;
@@ -317,7 +318,7 @@ export default function FollowUpPage() {
           >
             <option value="">Todos os vendedores</option>
             {vendedores.map((u: any) => (
-              <option key={u.id_usuario} value={u.id_usuario}>{u.nome}{u.tipo ? ` (${u.tipo})` : ''}</option>
+              <option key={u.id_usuario} value={u.id_usuario}>{u.nome}{nomesDasFuncoes(u) ? ` (${nomesDasFuncoes(u)})` : ''}</option>
             ))}
           </select>
           <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[10px] opacity-50" style={{ color: 'var(--text-sec)' }}>▼</span>

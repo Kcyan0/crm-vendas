@@ -6,6 +6,7 @@ import { ChevronLeft, ChevronRight, Plus, Loader2, Calendar as CalendarIcon, Lin
 import { useProject } from "@/context/ProjectContext";
 import { createClient } from "@/lib/supabase/browser";
 import { useSearchParams } from "next/navigation";
+import { nomesDasFuncoes } from "@/lib/funcoes";
 
 type Chamada = {
   id_chamada: number;
@@ -300,7 +301,7 @@ function CalendarContent() {
           >
             <option value="all">Visão Geral (Todos)</option>
             {team.map(m => (
-              <option key={m.id_usuario} value={m.id_usuario}>{m.nome} ({m.tipo})</option>
+              <option key={m.id_usuario} value={m.id_usuario}>{m.nome} ({nomesDasFuncoes(m)})</option>
             ))}
           </select>
 

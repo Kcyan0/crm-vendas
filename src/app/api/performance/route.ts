@@ -3,6 +3,7 @@ import supabase from '@/lib/db';
 import { caixaInPeriod } from '@/lib/financial';
 import { todayBrasilia } from '@/lib/brasilia';
 import { filtroCallOuEntrada } from '@/lib/periodoLead';
+import { temFuncao } from '@/lib/funcoes';
 
 async function fetchAll(queryBuilder: any) {
     let allData: any[] = [];
@@ -41,8 +42,9 @@ export async function GET(request: Request) {
         const doProjeto = <Q,>(q: Q): Q => (projectId ? (q as unknown as { eq(coluna: string, valor: string): Q }).eq('leads.id_projeto', projectId) : q);
         const CAIXA_SELECT = `id_venda, id_lead, id_closer, id_oportunidade, valor_bruto, valor_liquido_caixa, numero_parcelas, data_recebimento, data_venda, ${LEAD_DA_VENDA}`;
 
-        // Active users
-        let usersQuery = supabase.from('usuarios').select('id_usuario, nome, tipo').eq('ativo', true).in('tipo', ['SDR', 'CLOSER']);
+        // Active users. Todas as colunas e o filtro por função aqui no código: funcoes só existe depois da
+        // migração (db/add_funcoes_usuarios.sql), e quem é Admin + Closer tem tipo ADMIN
+        let usersQuery = supabase.from('usuarios').select('*').eq('ativo', true);
         if (projectId) usersQuery = usersQuery.eq('id_projeto', projectId);
 
         // No-show excluído — closer não teve chance de converter
@@ -104,10 +106,12 @@ export async function GET(request: Request) {
         const performanceSDR: Record<number, any> = {};
         const performanceCloser: Record<number, any> = {};
 
+        // Quem é SDR e Closer entra nas duas tabelas, cada uma com os números daquela função
         (users || []).forEach((u: any) => {
-            if (u.tipo === 'SDR') {
+            if (temFuncao(u, 'SDR')) {
                 performanceSDR[u.id_usuario] = { id: u.id_usuario, nome: u.nome, conversasIniciadas: 0, primeiraResposta: 0, convitesEnviados: 0, callMarcada: 0, leadsQualificados: 0, agendamentosHoje: 0, isManual: false };
-            } else {
+            }
+            if (temFuncao(u, 'CLOSER')) {
                 performanceCloser[u.id_usuario] = { id: u.id_usuario, nome: u.nome, callsAgendadas: 0, reagendamentos: 0, noShows: 0, totalCalls: 0, vendas: 0, vgv: 0, caixa: 0, isManual: false };
             }
         });
