@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Search, Plus, Phone, Instagram, Clock, Download, Paperclip, X, ImageIcon, BellRing, Loader2, ChevronDown, CalendarClock, SlidersHorizontal, Copy, Check } from "lucide-react";
 import { useProject } from '@/context/ProjectContext';
 import { exportLeadsToCSV, COLUNAS_CSV_LEADS } from '@/lib/exportUtils';
-import { MOTIVOS_LOSS, MOTIVO_LOSS_OUTRO, validarMotivoLoss } from '@/lib/motivosLoss';
+import { MOTIVOS_LOSS, ERRO_MOTIVO_LOSS, validarMotivoLoss } from '@/lib/motivosLoss';
 import { todayBrasilia, nowBrasiliaLocal, dbDateToBrasiliaLocal, addDaysToDate } from '@/lib/brasilia';
 import { dataDeReferenciaLocal } from '@/lib/periodoLead';
 import { createClient as createBrowserClient } from '@/lib/supabase/browser';
@@ -189,6 +189,8 @@ export default function KanbanBoard() {
   const [lossMotivo, setLossMotivo] = useState("");
   const [lossDetalhe, setLossDetalhe] = useState("");
   const [lossSalvando, setLossSalvando] = useState(false);
+  // Campo que ficou faltando ao tentar mover para Loss (o aviso aparece nele)
+  const [lossErro, setLossErro] = useState<'motivo' | 'detalhe' | null>(null);
   const [formData, setFormData] = useState({
     nome: "",
     telefone: "",
@@ -658,13 +660,20 @@ export default function KanbanBoard() {
     setLossLead(lead);
     setLossMotivo("");
     setLossDetalhe("");
+    setLossErro(null);
   };
 
   const handleSaveLoss = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!lossLead || lossSalvando) return;
+    // Motivo e detalhe obrigatórios (só espaços não contam): o aviso aparece no próprio campo
     const erro = validarMotivoLoss(lossMotivo, lossDetalhe);
-    if (erro) { alert(erro); return; }
+    if (erro) {
+      const campo = erro === ERRO_MOTIVO_LOSS ? 'motivo' : 'detalhe';
+      setLossErro(campo);
+      if (campo === 'detalhe') document.getElementById('detalhe_loss')?.focus();
+      return;
+    }
     const lead = lossLead;
     setLossSalvando(true);
     try {
@@ -2532,9 +2541,10 @@ export default function KanbanBoard() {
               </div>
               <button type="button" onClick={() => setLossLead(null)} className="text-sec hover:text-white text-xl" aria-label="Cancelar">✕</button>
             </div>
-            <form onSubmit={handleSaveLoss} className="space-y-4">
-              <fieldset>
-                <legend className="block text-sm font-medium text-sec mb-2">Por que a venda não aconteceu?</legend>
+            {/* noValidate: a validação é a do handleSaveLoss, com o aviso no campo (o "required" do navegador aceitava só espaços) */}
+            <form onSubmit={handleSaveLoss} noValidate className="space-y-4">
+              <fieldset aria-describedby={lossErro === 'motivo' ? 'loss_erro_motivo' : undefined}>
+                <legend className="block text-sm font-medium text-sec mb-2">Por que a venda não aconteceu? <span className="text-red-400">(obrigatório)</span></legend>
                 <div className="space-y-2">
                   {MOTIVOS_LOSS.map(motivo => (
                     <label
@@ -2549,29 +2559,40 @@ export default function KanbanBoard() {
                         type="radio"
                         name="motivo_loss"
                         value={motivo}
-                        required
                         checked={lossMotivo === motivo}
-                        onChange={() => setLossMotivo(motivo)}
+                        onChange={() => { setLossMotivo(motivo); if (lossErro === 'motivo') setLossErro(null); }}
                         className="accent-red-600"
                       />
                       <span className="text-white">{motivo}</span>
                     </label>
                   ))}
                 </div>
+                {lossErro === 'motivo' && (
+                  <p id="loss_erro_motivo" role="alert" className="text-xs mt-2" style={{ color: '#f87171' }}>{ERRO_MOTIVO_LOSS}.</p>
+                )}
               </fieldset>
               <div>
                 <label htmlFor="detalhe_loss" className="block text-sm font-medium text-sec mb-1">
-                  Detalhe {lossMotivo === MOTIVO_LOSS_OUTRO ? <span className="text-red-400">(obrigatório)</span> : <span className="font-normal">(opcional)</span>}
+                  Detalhe <span className="text-red-400">(obrigatório)</span>
                 </label>
                 <textarea
                   id="detalhe_loss"
                   rows={3}
-                  required={lossMotivo === MOTIVO_LOSS_OUTRO}
+                  aria-required="true"
+                  aria-invalid={lossErro === 'detalhe'}
+                  aria-describedby={lossErro === 'detalhe' ? 'loss_erro_detalhe' : undefined}
                   placeholder="O que o lead disse, objeção, contexto..."
-                  className="w-full bg-app border border-str text-white rounded-xl p-3 text-sm focus:border-red-500 focus:outline-none resize-none"
+                  // Com aviso, a borda fica vermelha (sem o border-str, que usa !important e passaria por cima)
+                  className={`w-full bg-app border ${lossErro === 'detalhe' ? '' : 'border-str'} text-white rounded-xl p-3 text-sm focus:border-red-500 focus:outline-none resize-none`}
+                  style={lossErro === 'detalhe' ? { borderColor: '#ef4444' } : undefined}
                   value={lossDetalhe}
-                  onChange={e => setLossDetalhe(e.target.value)}
+                  onChange={e => { setLossDetalhe(e.target.value); if (lossErro === 'detalhe' && e.target.value.trim()) setLossErro(null); }}
                 />
+                {lossErro === 'detalhe' && (
+                  <p id="loss_erro_detalhe" role="alert" className="text-xs mt-1" style={{ color: '#f87171' }}>
+                    Escreva o detalhe para mover para Loss.
+                  </p>
+                )}
               </div>
               <div className="flex justify-end gap-3 pt-2 border-t border-[#222]">
                 <button type="button" onClick={() => setLossLead(null)} className="px-4 py-2 text-sec hover:text-white text-sm">Cancelar</button>
