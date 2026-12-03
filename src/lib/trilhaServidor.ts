@@ -13,6 +13,7 @@ import {
 
 export { moduloParaMim } from '@/lib/trilha';
 import type { Funcao } from '@/lib/funcoes';
+import { LIMITE_HTML_AULA, LIMITE_TEXTO_AULA, htmlDaAula, tamanhoVisivel } from '@/lib/textoAula';
 
 export class ErroTrilha extends Error {
     constructor(public status: number, message: string) { super(message); }
@@ -77,6 +78,19 @@ export function lerTexto(v: unknown, campo: string, max: number, obrigatorio: bo
     }
     if (s.length > max) throw new ErroTrilha(400, `${campo} pode ter até ${max} caracteres`);
     return s;
+}
+
+/** Texto da aula vindo do editor (PATCH): HTML limpo pela lista fechada de tags, com o tamanho conferido. Sem texto → null */
+export function lerTextoDaAula(v: unknown): string | null {
+    if (v === null || v === undefined) return null;
+    if (typeof v !== 'string') throw new ErroTrilha(400, 'Texto da aula inválido');
+    const limpo = htmlDaAula(v);
+    if (!limpo) return null;
+    const visivel = tamanhoVisivel(limpo);
+    if (visivel === 0) return null;
+    if (visivel > LIMITE_TEXTO_AULA) throw new ErroTrilha(400, `O texto da aula pode ter até ${LIMITE_TEXTO_AULA} caracteres (tem ${visivel})`);
+    if (limpo.length > LIMITE_HTML_AULA) throw new ErroTrilha(400, 'O texto da aula tem formatação demais. Divida em mais de uma aula.');
+    return limpo;
 }
 
 // ── Consultas ───────────────────────────────────────────────────────────────────

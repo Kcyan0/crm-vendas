@@ -5,9 +5,10 @@ import {
     type Conclusao, type TipoArquivo,
 } from '@/lib/trilha';
 import {
-    ErroTrilha, exigirLogin, apagarDoBucket, aulaPorId, caminhosDasAulas, espacoUsado, exigirGestor, lerId, lerTexto, linkAssinado,
+    ErroTrilha, exigirLogin, apagarDoBucket, aulaPorId, caminhosDasAulas, espacoUsado, exigirGestor, lerId, lerTexto, lerTextoDaAula, linkAssinado,
     moduloParaMim, modulosDoProjeto, quemSou, responderErro, type LinhaArquivo,
 } from '@/lib/trilhaServidor';
+import { htmlDaAula } from '@/lib/textoAula';
 
 type Contexto = { params: Promise<{ id: string }> };
 
@@ -72,7 +73,8 @@ export async function GET(request: Request, ctx: Contexto) {
             aula: {
                 id_aula: aula.id_aula,
                 titulo: aula.titulo,
-                texto: aula.texto,
+                // HTML limpo de novo na hora de mostrar; texto antigo (sem formatação) vira parágrafos
+                texto: htmlDaAula(aula.texto),
                 conclusao: aula.conclusao,
                 feita: feitas.has(idAula),
                 numero: posicao + 1,
@@ -96,7 +98,7 @@ export async function GET(request: Request, ctx: Contexto) {
     }
 }
 
-// PATCH { titulo?, texto?, conclusao? } (só Admin/Expert)
+// PATCH { titulo?, texto? (HTML do editor), conclusao? } (só Admin/Expert)
 export async function PATCH(request: Request, ctx: Contexto) {
     try {
         const user = await exigirLogin();
@@ -106,7 +108,7 @@ export async function PATCH(request: Request, ctx: Contexto) {
         const body = await request.json().catch(() => ({}));
         const update: Record<string, unknown> = {};
         if ('titulo' in body) update.titulo = lerTexto(body.titulo, 'O nome da aula', 160, true);
-        if ('texto' in body) update.texto = lerTexto(body.texto, 'O texto da aula', 20000, false);
+        if ('texto' in body) update.texto = lerTextoDaAula(body.texto);
         if ('conclusao' in body) {
             if (!CONCLUSOES_NA_TELA.includes(body.conclusao)) throw new ErroTrilha(400, 'Escolha quem marca a aula como concluída');
             update.conclusao = body.conclusao;

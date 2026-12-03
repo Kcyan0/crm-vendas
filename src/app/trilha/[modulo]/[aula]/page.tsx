@@ -2,6 +2,7 @@
 
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { useParams, useSearchParams } from "next/navigation";
 import { ArrowLeft, ArrowRight, Check, Download, ExternalLink, FileText, Info, Link2, Loader2, Upload } from "lucide-react";
 import { createClient } from "@/lib/supabase/browser";
@@ -10,9 +11,15 @@ import {
   type Conclusao, type FuncaoTrilha, type TipoArquivo,
 } from "@/lib/trilha";
 import {
-  AvisoDesatualizado, AvisoEdicao, Barra, CaixaTexto, Carregando, Erro, MarcaAula, RED, Tag, VerComo,
+  AvisoDesatualizado, AvisoEdicao, Barra, Carregando, Erro, MarcaAula, RED, Tag, VerComo,
   api, erroTexto, hrefAula, hrefModulo, useVerComoTime,
 } from "../../ui";
+
+// O editor (TipTap) só carrega no modo Admin: quem só assiste à aula não baixa ele
+const EditorTexto = dynamic(() => import("../../EditorTexto"), {
+  ssr: false,
+  loading: () => <div className="editor-aula min-h-[282px] md:min-h-[392px]" aria-hidden />,
+});
 
 type Arquivo = { id_arquivo: number; nome: string; tipo: TipoArquivo; tamanho_bytes: number | null; externo: boolean; url: string | null; embed: string | null };
 type Resposta = {
@@ -176,13 +183,14 @@ function EdicaoAula({ dados, onMudou }: { dados: Resposta; onMudou: () => Promis
           Nome da aula
           <input type="text" required maxLength={160} value={form.titulo} onChange={e => { setForm({ ...form, titulo: e.target.value }); setSalvo(false); }} className="min-h-[44px] font-normal" />
         </label>
-        <label className="flex flex-col gap-1.5 text-sm font-bold" style={{ color: "var(--text-pri)" }}>
-          Texto da aula
-          {/* Uns 14 linhas no computador e 8 no celular; cresce com o texto (pedido em 2026-12-03) */}
-          <CaixaTexto maxLength={20000} value={form.texto} onChange={e => { setForm({ ...form, texto: e.target.value }); setSalvo(false); }}
-            className="font-normal min-h-[230px] md:min-h-[340px]"
-            placeholder="O que fazer nesta aula, o que observar, o próximo passo" />
-        </label>
+        <div className="flex flex-col gap-1.5">
+          <span id="rotulo-texto-aula" className="text-sm font-bold" style={{ color: "var(--text-pri)" }}>Texto da aula</span>
+          {/* Editor com formatação (pedido em 2026-12-03). Uns 14 linhas no computador e 8 no celular;
+              cresce com o texto até uns 70% da tela e depois rola por dentro */}
+          <EditorTexto valorInicial={aula.texto ?? ""} idRotulo="rotulo-texto-aula"
+            placeholder="O que fazer nesta aula, o que observar, o próximo passo"
+            onMudar={html => { setForm(f => ({ ...f, texto: html })); setSalvo(false); }} />
+        </div>
         <label className="flex flex-col gap-1.5 text-sm font-bold" style={{ color: "var(--text-pri)" }}>
           Quem marca a aula como concluída
           <select value={form.conclusao} onChange={e => { setForm({ ...form, conclusao: e.target.value }); setSalvo(false); }} className="min-h-[44px] font-normal">
@@ -346,7 +354,8 @@ function AulaPagina() {
                 <span className="text-xs font-bold tracking-wide" style={{ color: "var(--text-sec)" }}>AULA {aula.numero} DE {aula.total}</span>
               </div>
               <h1 className="text-2xl md:text-3xl font-black tracking-tight" style={{ color: "var(--text-pri)" }}>{aula.titulo}</h1>
-              {aula.texto && <p className="text-[15px] leading-relaxed whitespace-pre-wrap" style={{ color: "var(--text-sec)" }}>{aula.texto}</p>}
+              {/* HTML limpo pelo servidor (lista fechada de tags) ao salvar e de novo ao entregar */}
+              {aula.texto && <div className="texto-aula" dangerouslySetInnerHTML={{ __html: aula.texto }} />}
             </div>
 
             <div className="flex flex-wrap items-center gap-3">
