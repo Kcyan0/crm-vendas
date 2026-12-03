@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, Calendar, Settings as SettingsIcon, LogOut, KanbanSquare, FolderKanban, X, Globe, Palette, ChevronDown, ShieldCheck, BellRing } from "lucide-react";
+import { LayoutDashboard, Calendar, Settings as SettingsIcon, LogOut, KanbanSquare, FolderKanban, X, Globe, Palette, ChevronDown, ShieldCheck, BellRing, Route } from "lucide-react";
 import { useProject } from "@/context/ProjectContext";
 import { createClient } from "@/lib/supabase/browser";
 import { useTheme, THEMES, MODES, ThemeId, ModeId } from "@/context/ThemeContext";
@@ -49,6 +49,7 @@ export default function Sidebar({ isOpen, setIsOpen }: { isOpen?: boolean, setIs
     };
 
     const NAV_ITEMS = [
+        { name: "Trilha", icon: Route, path: "/trilha" },
         { name: "Painel de Leads", icon: KanbanSquare, path: "/" },
         { name: "Follow-up", icon: BellRing, path: "/follow-up", badge: followsAtrasados },
         { name: "Dashboard", icon: LayoutDashboard, path: "/dashboard" },
@@ -135,7 +136,8 @@ export default function Sidebar({ isOpen, setIsOpen }: { isOpen?: boolean, setIs
                 <nav className="flex-1 px-4 space-y-1 mt-2">
                     {NAV_ITEMS.map(link => {
                         const Icon = link.icon;
-                        const isActive = pathname === link.path;
+                        // Trilha tem telas dentro (/trilha/3/12): o item fica marcado nelas também
+                        const isActive = pathname === link.path || (link.path !== "/" && pathname.startsWith(`${link.path}/`));
                         return (
                             <Link
                                 key={link.name}

@@ -219,3 +219,6 @@ button.btn-primary:active { transform: translateY(0); }
 .filtro-entradas { color: var(--text-sec); border: 1px solid var(--border-str); background: var(--bg-app); }
 .filtro-entradas:hover { color: var(--text-pri); }
 .filtro-entradas.ativo { color: var(--text-pri); border-color: var(--accent); background: rgba(var(--accent-rgb), 0.10); }
+
+/* Trilha (2026-12-03): os selos de tipo da aula têm texto claro; no modo Branco, texto escuro */
+[data-mode="branco"] .selo-trilha { color: #1F2937 !important; }
