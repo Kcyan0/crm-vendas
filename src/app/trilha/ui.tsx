@@ -6,7 +6,7 @@ import { useLayoutEffect, useRef, useSyncExternalStore, type ReactNode, type Tex
 import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, arrayMove, rectSortingStrategy, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { Check, GripVertical, Loader2, Lock } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, GripVertical, Loader2, Lock } from "lucide-react";
 import type { FuncaoTrilha } from "@/lib/trilha";
 
 export const RED = "#ef4444";
@@ -89,17 +89,15 @@ export function AvisoEdicao() {
 }
 
 // ── Capa, barra, selo ───────────────────────────────────────────────────────────
-export const doisDigitos = (n: number) => String(n).padStart(2, "0");
-
-export function Capa({ cor, numero, bloqueado, concluido, className = "", tamanho = "cartao" }: {
-  cor: string; numero: number; bloqueado?: boolean; concluido?: boolean; className?: string; tamanho?: "cartao" | "quadrado";
+// Capa só com a cor: os módulos não têm número na tela, o título diz qual é (pedido em 2026-12-03)
+export function Capa({ cor, bloqueado, concluido, className = "", tamanho = "cartao" }: {
+  cor: string; bloqueado?: boolean; concluido?: boolean; className?: string; tamanho?: "cartao" | "quadrado";
 }) {
   const estilo: React.CSSProperties = bloqueado
     ? { background: "var(--bg-surface-3)", color: "var(--text-pri)" }
     : { background: cor, color: "#0A0A0A" };
   return (
-    <div className={`flex ${tamanho === "cartao" ? "h-[120px] items-end justify-between px-4 pb-4" : "w-24 h-24 rounded-2xl items-center justify-center flex-none"} ${className}`} style={estilo}>
-      <span className={`${tamanho === "cartao" ? "text-5xl" : "text-4xl"} font-black leading-none tracking-tight`}>{doisDigitos(numero)}</span>
+    <div className={`flex ${tamanho === "cartao" ? "h-[88px] items-end justify-end px-4 pb-3.5" : "w-16 h-16 rounded-2xl items-center justify-center flex-none"} ${className}`} style={estilo}>
       {tamanho === "cartao" && bloqueado && <Lock size={22} aria-label="Bloqueado" />}
       {tamanho === "cartao" && concluido && <Check size={24} strokeWidth={3} aria-label="Concluído" />}
     </div>
@@ -188,6 +186,30 @@ export function AreaArrastavel({ ids, grade, onReordenar, children }: {
       <SortableContext items={ids} strategy={grade ? rectSortingStrategy : verticalListSortingStrategy}>{children}</SortableContext>
     </DndContext>
   );
+}
+
+/**
+ * Setas para mudar a ordem sem arrastar (no celular arrastar é ruim). Na grade de módulos ← →, na lista de aulas ↑ ↓.
+ * Desligadas na ponta: antes = null no primeiro, depois = null no último.
+ */
+export function BotoesOrdem({ eixo, antes, depois, nome }: {
+  eixo: "lado" | "cima"; antes: (() => void) | null; depois: (() => void) | null; nome: string;
+}) {
+  const botao = (acao: (() => void) | null, rotulo: string, Icone: typeof ArrowLeft) => (
+    <button type="button" onClick={acao ?? undefined} disabled={!acao} aria-label={`${rotulo}: ${nome}`} title={rotulo}
+      className="w-11 min-h-[44px] flex-none rounded-xl border border-str flex items-center justify-center disabled:opacity-30 disabled:cursor-not-allowed"
+      style={{ color: "var(--text-pri)" }}>
+      <Icone size={18} aria-hidden />
+    </button>
+  );
+  return eixo === "lado"
+    ? <>{botao(antes, "Mover para antes", ArrowLeft)}{botao(depois, "Mover para depois", ArrowRight)}</>
+    : <>{botao(antes, "Mover para cima", ArrowUp)}{botao(depois, "Mover para baixo", ArrowDown)}</>;
+}
+
+/** Linha de ajuda acima de uma lista que dá para reordenar (só no modo de edição) */
+export function AjudaOrdem({ texto }: { texto: string }) {
+  return <p className="text-[13px] font-medium" style={{ color: "var(--text-sec)" }}>{texto}</p>;
 }
 
 /** Item que se arrasta pela alça (o resto do item continua clicável) */

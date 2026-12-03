@@ -3,14 +3,14 @@
 import { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, ChevronDown, ChevronRight, Loader2, Lock, Plus } from "lucide-react";
+import { ArrowLeft, Check, ChevronDown, ChevronRight, Loader2, Lock, Plus } from "lucide-react";
 import {
   CORES_CAPA, FUNCOES_TRILHA, NOME_TRILHA, lerFuncaoTrilha, plural, rotuloDaAula, rotuloDoArquivo,
-  type Conclusao, type FuncaoTrilha, type TipoArquivo,
+  liberaAoConcluir, moverNaLista, type Conclusao, type FuncaoTrilha, type TipoArquivo,
 } from "@/lib/trilha";
 import {
-  AreaArrastavel, Arrastavel, AvisoDesatualizado, AvisoEdicao, Barra, CaixaTexto, Capa, Carregando, Confirmar, Erro, MarcaAula, RED, Tag, VerComo,
-  api, doisDigitos, erroTexto, hrefAula, hrefTrilha, useVerComoTime,
+  AjudaOrdem, AreaArrastavel, Arrastavel, AvisoDesatualizado, AvisoEdicao, Barra, BotoesOrdem, CaixaTexto, Capa, Carregando, Confirmar, Erro, MarcaAula, RED, Tag, VerComo,
+  api, erroTexto, hrefAula, hrefTrilha, useVerComoTime,
 } from "../ui";
 
 type Aula = { id_aula: number; titulo: string; conclusao: Conclusao; tipoPrincipal: TipoArquivo | null; materiais: number; feita: boolean };
@@ -19,8 +19,8 @@ type Resposta = {
   eu: { id_usuario: number; gestor: boolean; fazTrilha: FuncaoTrilha[] };
   trilha: FuncaoTrilha;
   modulo: {
-    id_modulo: number; numero: number; titulo: string; descricao: string | null; cor_capa: string; funcoes: FuncaoTrilha[];
-    libera_apos_anterior: boolean; rascunho: boolean; concluido: boolean; bloqueado: boolean; numeroAnterior: number | null;
+    id_modulo: number; titulo: string; descricao: string | null; cor_capa: string; funcoes: FuncaoTrilha[];
+    libera_apos_anterior: boolean; rascunho: boolean; concluido: boolean; bloqueado: boolean; tituloAnterior: string | null;
     total_aulas: number; feitas: number; proxima_aula: number | null; acessivel: boolean; souMembro: boolean;
   };
   aulas: Aula[];
@@ -142,6 +142,12 @@ function ModuloPagina() {
     }
   };
 
+  // Setas: troca a aula com a vizinha e salva pela mesma rota do arrastar (null = já está na ponta)
+  const moverAula = (id: number, passo: -1 | 1) => {
+    const nova = moverNaLista(aulas.map(a => a.id_aula), id, passo);
+    return nova ? () => { reordenar(nova); } : null;
+  };
+
   // Admin/Expert marca a aula por alguém do time (ex.: depois do roleplay)
   const marcarPor = async (pessoa: Pessoa, idAula: number, feita: boolean) => {
     const antes = dados;
@@ -179,10 +185,10 @@ function ModuloPagina() {
       <AvisoDesatualizado erro={erro} />
 
       <header className="flex flex-wrap items-start gap-6">
-        <Capa tamanho="quadrado" cor={modulo.cor_capa} numero={modulo.numero} bloqueado={bloqueado} className="rounded-2xl" />
+        <Capa tamanho="quadrado" cor={modulo.cor_capa} bloqueado={bloqueado} className="rounded-2xl" />
         <div className="flex-1 min-w-[260px] flex flex-col gap-2">
           <span className="text-xs font-bold tracking-wide" style={{ color: "var(--text-sec)" }}>
-            MÓDULO {modulo.numero} · TRILHA DO {NOME_TRILHA[trilha].toUpperCase()}{modulo.rascunho ? " · RASCUNHO" : ""}
+            TRILHA DO {NOME_TRILHA[trilha].toUpperCase()}{modulo.rascunho ? " · RASCUNHO" : ""}
           </span>
           {!editandoInfo ? (
             <>
@@ -221,7 +227,7 @@ function ModuloPagina() {
                     <button key={c} type="button" aria-label={`Cor ${c}`} aria-pressed={form.cor_capa === c} onClick={() => setForm({ ...form, cor_capa: c })}
                       className="w-11 h-11 rounded-xl flex items-center justify-center text-sm font-black"
                       style={{ background: c, color: "#0A0A0A", boxShadow: form.cor_capa === c ? "0 0 0 3px var(--text-pri)" : undefined }}>
-                      {form.cor_capa === c ? doisDigitos(modulo.numero) : ""}
+                      {form.cor_capa === c && <Check size={20} strokeWidth={3} aria-hidden />}
                     </button>
                   ))}
                 </div>
@@ -241,7 +247,7 @@ function ModuloPagina() {
 
       {bloqueado && (
         <div role="status" className="glass-panel border-str p-4 flex items-center gap-3 text-sm font-semibold" style={{ color: "var(--text-pri)" }}>
-          <Lock size={18} /> Este módulo libera ao concluir o módulo {modulo.numeroAnterior}.
+          <Lock size={18} /> Este módulo {liberaAoConcluir(modulo.tituloAnterior).replace(/^Libera/, "libera")}.
           <Link href={hrefTrilha(trilha)} className="underline ml-auto" style={{ color: "var(--accent)" }}>Ver a trilha</Link>
         </div>
       )}
@@ -262,6 +268,10 @@ function ModuloPagina() {
             </div>
           )}
 
+          {editando && aulas.length > 1 && (
+            <AjudaOrdem texto="A ordem aqui é a ordem das aulas para o time. Arraste pela alça ou use as setas." />
+          )}
+
           <AreaArrastavel ids={aulas.map(a => a.id_aula)} onReordenar={reordenar}>
             <div className="flex flex-col gap-2.5">
               {aulas.map((a, i) => {
@@ -277,6 +287,9 @@ function ModuloPagina() {
                     {alca => (
                       <div className="glass-panel border-str flex flex-wrap items-center gap-3 px-4 py-3" style={i === idxAtual && modulo.souMembro && !editando ? { boxShadow: "inset 3px 0 0 var(--accent)" } : undefined}>
                         {alca}
+                        {editando && aulas.length > 1 && (
+                          <BotoesOrdem eixo="cima" nome={a.titulo} antes={moverAula(a.id_aula, -1)} depois={moverAula(a.id_aula, 1)} />
+                        )}
                         <MarcaAula numero={i + 1} feita={modulo.souMembro && a.feita} atual={modulo.souMembro && !editando && i === idxAtual && !bloqueado} />
                         {bloqueado ? <div className="flex-1 min-w-[180px]">{conteudo}</div> : (
                           <Link href={hrefAula(idModulo, a.id_aula, trilha)} className="flex-1 min-w-[180px] min-h-[44px] flex flex-col justify-center">{conteudo}</Link>
@@ -339,7 +352,7 @@ function ModuloPagina() {
                 Quando libera
                 <select className="min-h-[44px] font-normal" disabled={ocupado} value={modulo.libera_apos_anterior ? "anterior" : "comeco"}
                   onChange={e => salvarModulo({ libera_apos_anterior: e.target.value === "anterior" }, "Salvo.")}>
-                  <option value="anterior">{modulo.numeroAnterior ? `Depois de concluir o módulo ${modulo.numeroAnterior}` : "Depois de concluir o módulo anterior"}</option>
+                  <option value="anterior">{modulo.tituloAnterior ? `Depois de concluir “${modulo.tituloAnterior}”` : "Depois de concluir o módulo anterior"}</option>
                   <option value="comeco">Liberado desde o começo</option>
                 </select>
               </label>

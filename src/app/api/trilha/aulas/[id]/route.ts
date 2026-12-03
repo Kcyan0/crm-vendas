@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import supabase from '@/lib/db';
 import {
-    CONCLUSOES_NA_TELA, LIMITE_ARQUIVO_BYTES, LIMITE_TOTAL_BYTES, embedDoVideo, funcoesDoModulo, lerFuncaoTrilha, rotuloDaAula,
+    CONCLUSOES_NA_TELA, LIMITE_ARQUIVO_BYTES, LIMITE_TOTAL_BYTES, embedDoVideo, funcoesDoModulo, lerFuncaoTrilha, liberaAoConcluir, rotuloDaAula,
     type Conclusao, type TipoArquivo,
 } from '@/lib/trilha';
 import {
@@ -29,7 +29,7 @@ export async function GET(request: Request, ctx: Contexto) {
         const modulos = await modulosDoProjeto(aula.id_projeto, eu.id_usuario);
         const visto = moduloParaMim(modulos, aula.id_modulo, eu, pedida, busca.get('como') === 'time');
         if (!visto) throw new ErroTrilha(404, 'Esta aula não está na sua trilha');
-        if (!visto.acessivel) throw new ErroTrilha(403, `Esta aula libera ao concluir o módulo ${visto.modulo.numeroAnterior}`);
+        if (!visto.acessivel) throw new ErroTrilha(403, `Esta aula ${liberaAoConcluir(visto.modulo.tituloAnterior).replace(/^Libera/, 'libera')}`);
 
         const [listaRes, arquivosRes] = await Promise.all([
             supabase.from('trilha_aulas').select('id_aula, titulo, conclusao, ordem, trilha_arquivos(tipo, principal)').eq('id_modulo', aula.id_modulo),
@@ -68,7 +68,7 @@ export async function GET(request: Request, ctx: Contexto) {
         return NextResponse.json({
             eu: { id_usuario: eu.id_usuario, gestor: eu.gestor, souMembro: eu.fazTrilha.some(f => funcoesMod.includes(f)) },
             trilha: visto.trilha,
-            modulo: { id_modulo: visto.modulo.id_modulo, numero: visto.modulo.numero, titulo: visto.modulo.titulo },
+            modulo: { id_modulo: visto.modulo.id_modulo, titulo: visto.modulo.titulo },
             aula: {
                 id_aula: aula.id_aula,
                 titulo: aula.titulo,

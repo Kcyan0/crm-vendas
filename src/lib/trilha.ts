@@ -173,8 +173,8 @@ export type ModuloNaTrilha<M extends ModuloBase = ModuloBase> = M & {
     rascunho: boolean;
     concluido: boolean;
     bloqueado: boolean;
-    /** número do módulo anterior (para "Libera ao concluir o módulo N") */
-    numeroAnterior: number | null;
+    /** título do módulo anterior (para "Libera ao concluir “Título”"); a tela não mostra número de módulo */
+    tituloAnterior: string | null;
 };
 
 export const funcoesDoModulo = (m: Pick<ModuloBase, 'ordem_sdr' | 'ordem_closer'>): FuncaoTrilha[] =>
@@ -190,29 +190,43 @@ export function montarTrilha<M extends ModuloBase>(modulos: M[], funcao: FuncaoT
         .filter(m => m[col] != null)
         .sort((a, b) => (a[col]! - b[col]!) || (a.id_modulo - b.id_modulo));
     const saida: ModuloNaTrilha<M>[] = [];
-    let anterior: { numero: number; concluido: boolean } | null = null;
+    let anterior: { titulo: string; concluido: boolean } | null = null;
     let numero = 0;
     for (const m of lista) {
         const rascunho = m.total_aulas === 0;
         if (rascunho && !comRascunhos) continue;
         numero++;
         if (rascunho) {
-            saida.push({ ...m, numero, rascunho, concluido: false, bloqueado: false, numeroAnterior: anterior?.numero ?? null });
+            saida.push({ ...m, numero, rascunho, concluido: false, bloqueado: false, tituloAnterior: anterior?.titulo ?? null });
             continue;
         }
         const concluido = m.feitas >= m.total_aulas;
         const bloqueado = !concluido && m.libera_apos_anterior && anterior !== null && !anterior.concluido;
-        saida.push({ ...m, numero, rascunho, concluido, bloqueado, numeroAnterior: anterior?.numero ?? null });
-        anterior = { numero, concluido };
+        saida.push({ ...m, numero, rascunho, concluido, bloqueado, tituloAnterior: anterior?.titulo ?? null });
+        anterior = { titulo: m.titulo, concluido };
     }
     return saida;
 }
+
+/** A lista de ids com um item trocado de lugar com o vizinho (setas de ordem); null se já está na ponta */
+export function moverNaLista(ids: number[], id: number, passo: -1 | 1): number[] | null {
+    const i = ids.indexOf(id);
+    const j = i + passo;
+    if (i < 0 || j < 0 || j >= ids.length) return null;
+    const nova = [...ids];
+    [nova[i], nova[j]] = [nova[j], nova[i]];
+    return nova;
+}
+
+/** "Libera ao concluir “Gatilhos Mentais”": os módulos não têm número na tela, o título diz qual é (2026-12-03) */
+export const liberaAoConcluir = (tituloAnterior: string | null) =>
+    tituloAnterior ? `Libera ao concluir “${tituloAnterior}”` : 'Libera ao concluir o módulo anterior';
 
 /** Texto de situação do cartão do módulo */
 export function situacaoDoModulo(m: ModuloNaTrilha): string {
     if (m.rascunho) return 'Rascunho: adicione aulas';
     if (m.concluido) return 'Concluído';
-    if (m.bloqueado) return `Libera ao concluir o módulo ${m.numeroAnterior}`;
+    if (m.bloqueado) return liberaAoConcluir(m.tituloAnterior);
     if (m.feitas === 0) return 'Começar';
     return `${m.feitas} de ${m.total_aulas} aulas feitas`;
 }

@@ -73,7 +73,6 @@ export async function GET(request: Request, ctx: Contexto) {
             trilha,
             modulo: {
                 id_modulo: modulo.id_modulo,
-                numero: modulo.numero,
                 titulo: modulo.titulo,
                 descricao: modulo.descricao,
                 cor_capa: modulo.cor_capa,
@@ -82,7 +81,7 @@ export async function GET(request: Request, ctx: Contexto) {
                 rascunho: modulo.rascunho,
                 concluido: modulo.concluido,
                 bloqueado: modulo.bloqueado,
-                numeroAnterior: modulo.numeroAnterior,
+                tituloAnterior: modulo.tituloAnterior,
                 total_aulas: modulo.total_aulas,
                 feitas: modulo.feitas,
                 proxima_aula: modulo.proxima_aula,

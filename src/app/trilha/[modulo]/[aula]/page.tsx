@@ -18,7 +18,7 @@ type Arquivo = { id_arquivo: number; nome: string; tipo: TipoArquivo; tamanho_by
 type Resposta = {
   eu: { id_usuario: number; gestor: boolean; souMembro: boolean };
   trilha: FuncaoTrilha;
-  modulo: { id_modulo: number; numero: number; titulo: string };
+  modulo: { id_modulo: number; titulo: string };
   aula: { id_aula: number; titulo: string; texto: string | null; conclusao: Conclusao; feita: boolean; numero: number; total: number; rotulo: string };
   principal: Arquivo | null;
   materiais: Arquivo[];
@@ -327,7 +327,7 @@ function AulaPagina() {
     <div className="pt-4 flex flex-col gap-5 pb-10">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link href={hrefModulo(modulo.id_modulo, trilha)} className="inline-flex items-center gap-2 min-h-[44px] text-sm font-bold" style={{ color: "var(--text-sec)" }}>
-          <ArrowLeft size={16} /> Módulo {modulo.numero} · {modulo.titulo}
+          <ArrowLeft size={16} /> {modulo.titulo}
         </Link>
         {eu.gestor && <VerComo comoTime={comoTime} onMudar={setComoTime} />}
       </div>
@@ -401,7 +401,6 @@ function AulaPagina() {
         </div>
 
         <aside aria-labelledby="titulo-lista" className="glass-panel border-str p-5 flex flex-col gap-3 lg:sticky lg:top-4">
-          <span className="text-xs font-bold tracking-wide" style={{ color: "var(--text-sec)" }}>MÓDULO {modulo.numero}</span>
           <h2 id="titulo-lista" className="text-lg font-black leading-snug" style={{ color: "var(--text-pri)" }}>{modulo.titulo}</h2>
           {mostraProgresso && (
             <div className="flex flex-col gap-1.5">

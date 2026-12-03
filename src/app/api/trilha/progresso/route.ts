@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import supabase from '@/lib/db';
 import { funcoesDe } from '@/lib/funcoes';
-import { funcoesDoModulo } from '@/lib/trilha';
+import { funcoesDoModulo, liberaAoConcluir } from '@/lib/trilha';
 import { ErroTrilha, exigirLogin, aulaPorId, lerId, moduloParaMim, modulosDoProjeto, quemSou, responderErro } from '@/lib/trilhaServidor';
 
 // PUT { id_aula, feita, id_usuario? }
@@ -26,7 +26,7 @@ export async function PUT(request: Request) {
             const modulos = await modulosDoProjeto(aula.id_projeto, eu.id_usuario);
             const visto = moduloParaMim(modulos, aula.id_modulo, eu, null);
             if (!visto) throw new ErroTrilha(404, 'Esta aula não está na sua trilha');
-            if (!visto.acessivel) throw new ErroTrilha(403, `Esta aula libera ao concluir o módulo ${visto.modulo.numeroAnterior}`);
+            if (!visto.acessivel) throw new ErroTrilha(403, `Esta aula ${liberaAoConcluir(visto.modulo.tituloAnterior).replace(/^Libera/, 'libera')}`);
             if (!eu.fazTrilha.some(f => funcoesDoModulo(visto.modulo).includes(f))) throw new ErroTrilha(403, 'Você não faz esta trilha');
         } else {
             if (!eu.gestor) throw new ErroTrilha(403, 'Só Admin e Expert marcam aula de outra pessoa');

@@ -6,11 +6,11 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowRight, Loader2, Plus } from "lucide-react";
 import { useProject } from "@/context/ProjectContext";
 import {
-  NOME_TRILHA, colunaOrdem, lerFuncaoTrilha, montarTrilha, plural, situacaoDoModulo,
+  NOME_TRILHA, colunaOrdem, lerFuncaoTrilha, montarTrilha, moverNaLista, plural, situacaoDoModulo,
   type FuncaoTrilha, type ModuloBase, type ModuloNaTrilha,
 } from "@/lib/trilha";
 import {
-  Abas, AreaArrastavel, Arrastavel, AvisoDesatualizado, AvisoEdicao, Barra, Capa, Carregando, Confirmar, Erro, RED, VerComo,
+  Abas, AjudaOrdem, AreaArrastavel, Arrastavel, AvisoDesatualizado, AvisoEdicao, Barra, BotoesOrdem, Capa, Carregando, Confirmar, Erro, RED, VerComo,
   api, erroTexto, hrefAula, hrefModulo, hrefTrilha, useVerComoTime,
 } from "./ui";
 
@@ -63,6 +63,13 @@ function TrilhaPagina() {
   const concluidos = modulos.filter(m => m.concluido).length;
   const atual = modulos.find(m => !m.rascunho && !m.concluido && !m.bloqueado);
   const mostrarContinuar = !editando && modulos.some(m => !m.rascunho) && (!!funcao && (eu.fazTrilha.includes(funcao) || eu.gestor));
+
+  // Setas: troca o módulo com o vizinho e salva pela mesma rota do arrastar (null = já está na ponta, seta desligada)
+  const idsDaOrdem = modulos.map(m => m.id_modulo);
+  const mover = (id: number, passo: -1 | 1) => {
+    const nova = moverNaLista(idsDaOrdem, id, passo);
+    return nova ? () => { reordenar(nova); } : null;
+  };
 
   const mudarTrilha = (f: FuncaoTrilha) => { setCriando(false); router.replace(hrefTrilha(f), { scroll: false }); };
 
@@ -135,7 +142,7 @@ function TrilhaPagina() {
               <div className="flex-1 min-w-[240px] flex flex-col gap-1">
                 <span className="text-[13px] font-semibold" style={{ color: "var(--text-sec)" }}>Continuar de onde parou</span>
                 <span className="text-xl font-black" style={{ color: "var(--text-pri)" }}>
-                  {atual ? `Módulo ${atual.numero} · ${atual.titulo}` : "Trilha concluída"}
+                  {atual ? atual.titulo : "Trilha concluída"}
                 </span>
                 <span className="text-[13px]" style={{ color: "var(--text-sec)" }}>
                   {atual ? `${atual.feitas} de ${atual.total_aulas} aulas feitas neste módulo` : "Todas as aulas feitas"}
@@ -164,16 +171,19 @@ function TrilhaPagina() {
               </div>
             )}
 
-            <AreaArrastavel grade ids={modulos.map(m => m.id_modulo)} onReordenar={reordenar}>
+            {editando && modulos.length > 1 && (
+              <AjudaOrdem texto="A ordem aqui é a ordem que o time vê e em que os módulos liberam. Arraste pela alça ou use as setas." />
+            )}
+
+            <AreaArrastavel grade ids={idsDaOrdem} onReordenar={reordenar}>
               <div className="grid gap-[18px]" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))" }}>
                 {modulos.map(m => (
                   <Arrastavel key={m.id_modulo} id={m.id_modulo} ativo={editando} className="flex">
                     {alca => (
                       <article className="glass-panel border-str overflow-hidden flex flex-col w-full" style={{ borderRadius: 16 }}>
                         <Link href={hrefModulo(m.id_modulo, funcao)} className="flex flex-col flex-1">
-                          <Capa cor={m.cor_capa} numero={m.numero} bloqueado={m.bloqueado} concluido={m.concluido} />
+                          <Capa cor={m.cor_capa} bloqueado={m.bloqueado} concluido={m.concluido} />
                           <div className="px-[18px] pt-4 pb-[18px] flex flex-col gap-2 flex-1">
-                            <span className="text-xs font-bold tracking-wide" style={{ color: "var(--text-sec)" }}>MÓDULO {m.numero}</span>
                             <h4 className="text-[17px] font-black leading-snug" style={{ color: "var(--text-pri)" }}>{m.titulo}</h4>
                             <span className="text-[13px]" style={{ color: "var(--text-sec)" }}>
                               {resumoDoModulo(m)}{editando && m.nas_duas ? " · SDR e Closer" : ""}
@@ -185,14 +195,23 @@ function TrilhaPagina() {
                           </div>
                         </Link>
                         {editando && (
-                          <div className="flex gap-2 px-3.5 py-3 border-t border-str" style={{ background: "var(--bg-surface-2)" }}>
-                            {alca}
-                            <Link href={hrefModulo(m.id_modulo, funcao)} className="flex-1 min-h-[44px] flex items-center justify-center rounded-xl text-sm font-bold"
-                              style={{ background: "var(--bg-surface-3)", color: "var(--text-pri)" }}>Editar</Link>
-                            <button type="button" onClick={() => { setErroAcao(null); setExcluir(m); }}
-                              className="flex-1 min-h-[44px] rounded-xl text-sm font-bold" style={{ border: "1px solid rgba(239,68,68,0.6)", color: "#FCA5A5" }}>
-                              Excluir
-                            </button>
+                          <div className="flex flex-col gap-2 px-3.5 py-3 border-t border-str" style={{ background: "var(--bg-surface-2)" }}>
+                            {modulos.length > 1 && (
+                              <div className="flex items-center gap-2">
+                                <span className="text-xs font-bold mr-auto" style={{ color: "var(--text-sec)" }}>Ordem</span>
+                                {alca}
+                                <BotoesOrdem eixo="lado" nome={m.titulo}
+                                  antes={mover(m.id_modulo, -1)} depois={mover(m.id_modulo, 1)} />
+                              </div>
+                            )}
+                            <div className="flex gap-2">
+                              <Link href={hrefModulo(m.id_modulo, funcao)} className="flex-1 min-h-[44px] flex items-center justify-center rounded-xl text-sm font-bold"
+                                style={{ background: "var(--bg-surface-3)", color: "var(--text-pri)" }}>Editar</Link>
+                              <button type="button" onClick={() => { setErroAcao(null); setExcluir(m); }}
+                                className="flex-1 min-h-[44px] rounded-xl text-sm font-bold" style={{ border: "1px solid rgba(239,68,68,0.6)", color: "#FCA5A5" }}>
+                                Excluir
+                              </button>
+                            </div>
                           </div>
                         )}
                       </article>
