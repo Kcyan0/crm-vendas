@@ -9,7 +9,7 @@ import {
   type Conclusao, type FuncaoTrilha, type TipoArquivo,
 } from "@/lib/trilha";
 import {
-  AreaArrastavel, Arrastavel, AvisoDesatualizado, AvisoEdicao, Barra, Capa, Carregando, Confirmar, Erro, MarcaAula, RED, Tag, VerComo,
+  AreaArrastavel, Arrastavel, AvisoDesatualizado, AvisoEdicao, Barra, CaixaTexto, Capa, Carregando, Confirmar, Erro, MarcaAula, RED, Tag, VerComo,
   api, doisDigitos, erroTexto, hrefAula, hrefTrilha, useVerComoTime,
 } from "../ui";
 
@@ -211,8 +211,8 @@ function ModuloPagina() {
               </label>
               <label className="flex flex-col gap-1.5 text-sm font-bold" style={{ color: "var(--text-pri)" }}>
                 Descrição
-                <textarea rows={3} maxLength={2000} value={form.descricao} onChange={e => setForm({ ...form, descricao: e.target.value })} className="font-normal resize-y"
-                  placeholder="O que a pessoa aprende neste módulo" />
+                <CaixaTexto maxLength={2000} value={form.descricao} onChange={e => setForm({ ...form, descricao: e.target.value })}
+                  className="font-normal min-h-[120px]" placeholder="O que a pessoa aprende neste módulo" />
               </label>
               <fieldset className="flex flex-col gap-2">
                 <legend className="text-sm font-bold mb-1.5" style={{ color: "var(--text-pri)" }}>Cor da capa</legend>

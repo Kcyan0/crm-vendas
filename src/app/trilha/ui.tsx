@@ -2,7 +2,7 @@
 
 /** Peças das telas da Trilha (lista de módulos, módulo e aula) */
 
-import { useSyncExternalStore, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useSyncExternalStore, type ReactNode, type TextareaHTMLAttributes } from "react";
 import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, arrayMove, rectSortingStrategy, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
@@ -208,6 +208,35 @@ export function Arrastavel({ id, ativo, className, children }: {
       {children(alca)}
     </div>
   );
+}
+
+/**
+ * Caixa de texto que cresce junto com o texto, até 70% da altura da tela; daí em diante rola por dentro.
+ * A altura inicial vem do min-height da className. O canto continua puxável: se a pessoa aumentou a
+ * caixa na mão, ela não encolhe sozinha depois.
+ */
+export function CaixaTexto({ className = "", ...props }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+  const alturaQuePus = useRef<number | null>(null);
+  const alturaDaPessoa = useRef(0);
+
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || el.offsetParent === null) return; // escondida: não dá para medir
+    const atual = el.offsetHeight;
+    if (alturaQuePus.current !== null && Math.abs(atual - alturaQuePus.current) > 1) alturaDaPessoa.current = atual;
+
+    // Medir com altura automática encolhe a página por um instante: guarda as rolagens para a tela não pular
+    const rolagens: [HTMLElement, number][] = [];
+    for (let p = el.parentElement; p; p = p.parentElement) if (p.scrollTop) rolagens.push([p, p.scrollTop]);
+    el.style.height = "auto";
+    const cabe = el.scrollHeight + (el.offsetHeight - el.clientHeight);
+    el.style.height = `${Math.max(Math.min(cabe, Math.round(window.innerHeight * 0.7)), alturaDaPessoa.current)}px`;
+    for (const [p, topo] of rolagens) p.scrollTop = topo;
+    alturaQuePus.current = el.offsetHeight;
+  }, [props.value]);
+
+  return <textarea ref={ref} {...props} className={`resize-y leading-relaxed ${className}`} />;
 }
 
 export function Carregando({ texto }: { texto: string }) {

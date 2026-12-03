@@ -10,7 +10,7 @@ import {
   type Conclusao, type FuncaoTrilha, type TipoArquivo,
 } from "@/lib/trilha";
 import {
-  AvisoDesatualizado, AvisoEdicao, Barra, Carregando, Erro, MarcaAula, RED, Tag, VerComo,
+  AvisoDesatualizado, AvisoEdicao, Barra, CaixaTexto, Carregando, Erro, MarcaAula, RED, Tag, VerComo,
   api, erroTexto, hrefAula, hrefModulo, useVerComoTime,
 } from "../../ui";
 
@@ -178,7 +178,9 @@ function EdicaoAula({ dados, onMudou }: { dados: Resposta; onMudou: () => Promis
         </label>
         <label className="flex flex-col gap-1.5 text-sm font-bold" style={{ color: "var(--text-pri)" }}>
           Texto da aula
-          <textarea rows={5} maxLength={20000} value={form.texto} onChange={e => { setForm({ ...form, texto: e.target.value }); setSalvo(false); }} className="font-normal resize-y"
+          {/* Uns 14 linhas no computador e 8 no celular; cresce com o texto (pedido em 2026-12-03) */}
+          <CaixaTexto maxLength={20000} value={form.texto} onChange={e => { setForm({ ...form, texto: e.target.value }); setSalvo(false); }}
+            className="font-normal min-h-[230px] md:min-h-[340px]"
             placeholder="O que fazer nesta aula, o que observar, o próximo passo" />
         </label>
         <label className="flex flex-col gap-1.5 text-sm font-bold" style={{ color: "var(--text-pri)" }}>
