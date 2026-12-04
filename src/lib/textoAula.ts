@@ -8,7 +8,8 @@
  * Aulas antigas têm texto puro com quebras de linha: cada linha vira um parágrafo na hora de mostrar,
  * sem mexer no banco. Só quando o Admin salva de novo é que o texto passa a ser guardado como HTML.
  *
- * Só para o servidor (usa sanitize-html).
+ * Só para o servidor (usa sanitize-html). O ajuste do <br> no fim do parágrafo, só para a tela do membro,
+ * fica em src/lib/textoAulaTela.ts (aqui não: o editor carrega este mesmo HTML).
  */
 import sanitizeHtml from 'sanitize-html';
 

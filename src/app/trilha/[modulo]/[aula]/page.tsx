@@ -10,6 +10,7 @@ import {
   ACEITA_ARQUIVOS, BUCKET_TRILHA, LIMITE_ARQUIVO_BYTES, formatarTamanho, lerFuncaoTrilha, mimeAceito, rotuloDoArquivo,
   type Conclusao, type FuncaoTrilha, type TipoArquivo,
 } from "@/lib/trilha";
+import { htmlParaTela } from "@/lib/textoAulaTela";
 import {
   AvisoDesatualizado, AvisoEdicao, Barra, Carregando, Erro, MarcaAula, RED, Tag, VerComo,
   api, erroTexto, hrefAula, hrefModulo, useVerComoTime,
@@ -354,8 +355,9 @@ function AulaPagina() {
                 <span className="text-xs font-bold tracking-wide" style={{ color: "var(--text-sec)" }}>AULA {aula.numero} DE {aula.total}</span>
               </div>
               <h1 className="text-2xl md:text-3xl font-black tracking-tight" style={{ color: "var(--text-pri)" }}>{aula.titulo}</h1>
-              {/* HTML limpo pelo servidor (lista fechada de tags) ao salvar e de novo ao entregar */}
-              {aula.texto && <div className="texto-aula" dangerouslySetInnerHTML={{ __html: aula.texto }} />}
+              {/* HTML limpo pelo servidor (lista fechada de tags) ao salvar e de novo ao entregar.
+                  htmlParaTela: a linha em branco de um <br> no fim do parágrafo aparece aqui como no editor */}
+              {aula.texto && <div className="texto-aula" dangerouslySetInnerHTML={{ __html: htmlParaTela(aula.texto) }} />}
             </div>
 
             <div className="flex flex-wrap items-center gap-3">
